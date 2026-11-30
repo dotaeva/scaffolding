@@ -1,14 +1,19 @@
 // swift-tools-version: 6.2
-// The swift-tools-version declares the minimum version of Swift required to build this package.
 
-import PackageDescription
 import CompilerPluginSupport
+import Foundation
+import PackageDescription
+
+// The DocC plugin is only needed to build the documentation site, so it is
+// resolved on request instead of for every consumer:
+//
+//     SCAFFOLDING_BUILD_DOCS=1 swift package generate-documentation --target Scaffolding
+let buildsDocumentation = ProcessInfo.processInfo.environment["SCAFFOLDING_BUILD_DOCS"] != nil
 
 let package = Package(
     name: "Scaffolding",
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .macCatalyst(.v18)],
     products: [
-        // Products define the executables and libraries a package produces, making them visible to other packages.
         .library(
             name: "Scaffolding",
             targets: ["Scaffolding"]
@@ -21,22 +26,24 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(url: "https://github.com/swiftlang/swift-syntax", from: "600.0.1"),
-        .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.5"),
-    ],
+        // Every major from 600 on builds the macro, so consumers whose other
+        // macro packages need a newer swift-syntax still resolve.
+        .package(url: "https://github.com/swiftlang/swift-syntax", "600.0.1"..<"605.0.0"),
+    ] + (buildsDocumentation
+        ? [.package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.5")]
+        : []),
     targets: [
-        // Targets are the basic building blocks of a package, defining a module or a test suite.
-        // Targets can depend on other targets in this package and products from dependencies.
-        // Macro implementation that performs the source transformation of a macro.
         .macro(
             name: "ScaffoldingMacros",
             dependencies: [
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax")
             ]
         ),
 
-        // Library that exposes a macro as part of its API, which is used in client programs.
         .target(name: "Scaffolding", dependencies: ["ScaffoldingMacros"]),
 
         .target(name: "ScaffoldingTesting", dependencies: ["Scaffolding"]),

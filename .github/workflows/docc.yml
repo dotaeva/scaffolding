@@ -38,7 +38,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
+      # Package.swift resolves the DocC plugin only when this is set, so
+      # consumers of the library never download it.
       - name: Build DocC at the Pages root
+        env:
+          SCAFFOLDING_BUILD_DOCS: "1"
         run: |
           mkdir -p ./docs
           swift package --allow-writing-to-directory ./docs \
