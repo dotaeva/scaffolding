@@ -110,7 +110,7 @@ func decodeStateRoute<C: Coordinatable>(_ data: Data, owner: C, at location: Str
 
 @MainActor
 func captureStateChild(_ destination: Destination, at location: String) -> NavigationStateNode? {
-    withStatePath(location) { destination.materializedCoordinatable?._captureNavigationStateNode() }
+    withStatePath(location) { destination.coordinatable?._captureNavigationStateNode() }
 }
 
 @MainActor

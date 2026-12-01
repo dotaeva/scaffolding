@@ -43,57 +43,25 @@ public extension Destination {
 @MainActor
 private extension Destination {
     func dismissDestination(result: Any?) {
-        guard !resolution.didResolve, let parent else { return }
+        guard !resolution.didResolve, let parent, let storage = parent._storage else { return }
         // Match the shared identity too: a copied, subsequently edited id
         // must never target a different destination in the same container.
         let matches: (Destination) -> Bool = {
             $0.id == id && $0.resolution === resolution
         }
 
-        func dismissOwner() {
+        if let index = storage.entries.firstIndex(where: matches) {
+            resolution.result = result
+            if storage.entries[index].routeType.isModal {
+                parent.removeOwnModals(where: matches)
+            } else {
+                storage.removeEntries(from: index)
+            }
+        } else if storage.structuralChildDismissesOwner, storage.structuralDestinations.contains(where: matches) {
             if let result {
                 parent.dismissCoordinator(returning: result)
             } else {
                 parent.dismissCoordinator()
-            }
-        }
-
-        if let flow = parent as? any FlowCoordinatable {
-            let stack = flow._stack
-            if let root = stack.root, matches(root) {
-                dismissOwner()
-            } else if let index = stack.destinations.firstIndex(where: matches) {
-                if stack.destinations[index].routeType.isModal {
-                    resolution.result = result
-                    parent.removeOwnModals(where: matches)
-                    return
-                }
-                let removed = Array(stack.destinations[index...])
-                resolution.result = result
-                withScaffoldingAnimation(stack.animation) {
-                    stack.destinations.removeSubrange(index...)
-                }
-                resolveDismissals(removed)
-            }
-        } else if let root = parent as? any RootCoordinatable {
-            let container = root._root
-            if container.modals.contains(where: matches) {
-                resolution.result = result
-                parent.removeOwnModals(where: matches)
-            } else if let destination = container.root, matches(destination) {
-                dismissOwner()
-            }
-        } else if let tab = parent as? any TabCoordinatable {
-            let container = tab._tabItems
-            if container.modals.contains(where: matches) {
-                resolution.result = result
-                parent.removeOwnModals(where: matches)
-            }
-        } else if let split = parent as? any SplitCoordinatable {
-            let container = split._columns
-            if container.modals.contains(where: matches) {
-                resolution.result = result
-                parent.removeOwnModals(where: matches)
             }
         }
     }

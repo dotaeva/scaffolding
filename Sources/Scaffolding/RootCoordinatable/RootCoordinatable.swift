@@ -18,8 +18,8 @@ import Observation
 /// final class AppCoordinator: @MainActor RootCoordinatable {
 ///     var root = Root<AppCoordinator>(root: .login)
 ///
-///     func login() -> any Coordinatable { LoginCoordinator() }
-///     func main() -> any Coordinatable { MainTabCoordinator() }
+///     @Route func login() -> any Coordinatable { LoginCoordinator() }
+///     @Route func main() -> any Coordinatable { MainTabCoordinator() }
 /// }
 /// ```
 ///
@@ -32,16 +32,13 @@ import Observation
 /// ### Changing the Root
 ///
 /// - ``setRoot(_:animation:)``
-/// - ``setRoot(_:animation:expecting:)``
 /// - ``isRoot(_:)``
 /// - ``root``
 ///
 /// ### Presenting and Receiving Results
 ///
 /// - ``Coordinatable/present(_:as:policy:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:)``
 /// - ``Coordinatable/present(_:as:policy:awaiting:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:awaiting:)``
 ///
 /// ### Closing Flows and Modals
 ///
@@ -57,23 +54,10 @@ import Observation
 /// ### Transition Animation
 ///
 /// - ``setTransitionAnimation(_:)``
-/// - ``setRootTransitionAnimation(_:)``
 ///
 /// ### Type-Erased State
 ///
 /// - ``anyRoot``
-///
-/// ### Presentation Context
-///
-/// - ``setPresentedAs(_:)``
-///
-/// ### Deprecated Compatibility
-///
-/// - ``present(_:as:policy:onDismiss:)``
-/// - ``present(_:as:policy:onDismiss:_:)``
-/// - ``present(_:as:policy:onDismiss:expecting:)``
-/// - ``presentAndWait(_:as:policy:)``
-/// - ``setRoot(_:animation:_:)``
 @MainActor
 public protocol RootCoordinatable: Coordinatable where ViewType == RootCoordinatableView {
     /// The container holding the current root and this coordinator's modals.
@@ -83,9 +67,6 @@ public protocol RootCoordinatable: Coordinatable where ViewType == RootCoordinat
 
     /// The root container as a read-only, type-erased value.
     var anyRoot: any AnyRoot { get }
-
-    /// Framework access that does not resolve initial destinations.
-    var _uninitializedRoot: any AnyRoot { get }
 }
 
 @MainActor
@@ -93,8 +74,6 @@ public extension RootCoordinatable {
     var _dataId: ObjectIdentifier {
         root.id
     }
-
-    var _uninitializedRoot: any AnyRoot { root }
 
     var anyRoot: any AnyRoot {
         root.setup(for: self)
@@ -117,21 +96,6 @@ public extension RootCoordinatable {
     var hasLayerNavigationCoordinatable: Bool {
         root.hasLayerNavigationCoordinator
     }
-
-    func setHasLayerNavigationCoordinatable(_ value: Bool) {
-        updateNavigationContext(navigationLayer: value, presentation: inheritedPresentation)
-    }
-
-    func setParent(_ parent: any Coordinatable) {
-        root.setParent(parent)
-    }
-
-    /// Sets the default animation for this coordinator's navigation changes. Pass `nil` to disable it.
-    ///
-    /// Equivalent to ``setTransitionAnimation(_:)``.
-    func setRootTransitionAnimation(_ animation: Animation?) {
-        root.setAnimation(animation: animation)
-    }
 }
 
 @MainActor
@@ -148,14 +112,12 @@ public extension RootCoordinatable {
     ///   - destination: The new root.
     ///   - animation: An animation for this swap. `nil` uses the default.
     /// - Returns: `self`, for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func setRoot(_ destination: Destinations, animation: Animation? = nil) -> Self {
-        guard destination.isAvailable else { return self }
-        root.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-
-        root.setRoot(root: dest, animation: animation)
-
+        _ = performSetRoot(destination, animation: animation)
         return self
     }
 
@@ -163,28 +125,7 @@ public extension RootCoordinatable {
     ///
     /// Compares the case only, not its associated values.
     func isRoot(_ destination: Destinations.Meta) -> Bool {
-        guard let rootMeta = _resolvedRoot.root?.meta as? Self.Destinations.Meta else { return false }
-        return rootMeta == destination
-    }
-
-    /// Deprecated. Use ``setRoot(_:animation:expecting:)`` instead.
-    ///
-    /// It returns the child directly, so a deep link continues from the result.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func setRoot<T: Coordinatable>(
-        _ destination: Destinations,
-        animation: Animation? = nil,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard destination.isAvailable else { return self }
-        root.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-        root.setRoot(root: dest, animation: animation)
-        if let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
+        _resolvedRoot.root?.matches(destination) ?? false
     }
 }
 
@@ -192,44 +133,25 @@ public extension RootCoordinatable {
 
 @MainActor
 public extension RootCoordinatable {
-    /// Replaces the root branch and returns the child as `T`, or `nil` for a
-    /// view route or another type. The navigation happens either way.
-    ///
-    /// Continue a deep link through the returned handle:
-    ///
-    /// ```swift
-    /// let tabs = setRoot(.authenticated, expecting: MainTabCoordinator.self)
-    /// let profile = tabs?.selectFirstTab(.profile, expecting: ProfileCoordinator.self)
-    /// profile?.route(to: .userDetail(id: userID))
-    /// ```
-    ///
-    /// This always swaps the root; never use it to look up the current child.
-    ///
-    /// - Parameters:
-    ///   - destination: The new root.
-    ///   - animation: An animation for this swap. `nil` uses the default.
-    ///   - coordinatorType: The child type the route builds.
-    /// - Returns: The new child, or `nil`.
-    func setRoot<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _setRoot<T: Coordinatable>(
         _ destination: Destinations,
         animation: Animation? = nil,
         expecting coordinatorType: T.Type
     ) -> T? {
-        guard destination.isAvailable else { return nil }
-        root.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-        root.setRoot(root: dest, animation: animation)
-        return dest.coordinatable as? T
+        performSetRoot(destination, animation: animation)?.coordinatable as? T
     }
 }
 
 @MainActor
-public extension RootCoordinatable {
-    /// Records how this coordinator is presented.
-    ///
-    /// The framework calls this when it hosts the coordinator; apps don't need to.
-    func setPresentedAs(_ type: PresentationType) {
-        inheritPresentation(type)
+extension RootCoordinatable {
+    /// Swaps the root branch. Returns `nil` when the route is unavailable on
+    /// this OS, leaving the current root in place.
+    func performSetRoot(_ destination: Destinations, animation: Animation?) -> Destination? {
+        guard destination.isAvailable else { return nil }
+        root.setup(for: self)
+        return root.setRoot(root: destination.resolvedValue(for: self), animation: animation)
     }
 }
 
@@ -288,5 +210,5 @@ public extension RootCoordinatable {
     /// Sets the default animation for this coordinator's navigation changes. Pass `nil` to disable it.
     ///
     /// Applies to root swaps and modal presentations.
-    func setTransitionAnimation(_ animation: Animation?) { root.setAnimation(animation: animation) }
+    func setTransitionAnimation(_ animation: Animation?) { root.animation = animation }
 }

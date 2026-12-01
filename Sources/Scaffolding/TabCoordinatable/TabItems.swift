@@ -61,8 +61,7 @@ public class TabItems<Coordinator: TabCoordinatable>: AnyTabItems {
     /// The default animation for navigation changes. Set it with ``TabCoordinatable/setTransitionAnimation(_:)``.
     public internal(set) var animation: Animation? = .default
 
-    /// Whether the initial tabs have been resolved.
-    public internal(set) var isSetup: Bool = false
+    private(set) var isSetup: Bool = false
     private var initialTabs: [Coordinator.Destinations] = .init()
 
     private var pendingSelectionIndex: Int? = nil
@@ -72,56 +71,39 @@ public class TabItems<Coordinator: TabCoordinatable>: AnyTabItems {
     /// Creates the container with its initial tabs.
     ///
     /// - Parameters:
-    ///   - tabs: The tab cases, in display order.
-    ///   - selectedIndex: The initially selected position. `nil` or an
-    ///     out-of-range index selects the first tab.
+    ///   - tabs: The tab cases, in display order. Cases unavailable on the
+    ///     current OS are left out.
+    ///   - selectedIndex: The initially selected position among the available
+    ///     tabs. `nil` or an out-of-range index selects the first tab.
     ///   - visibility: The native tab bar's initial visibility.
     public init(
         tabs: [Coordinator.Destinations],
         selectedIndex: Int? = nil,
         visibility: Visibility = .automatic
     ) {
-        self.initialTabs = tabs
+        // An unavailable route has no destination to build; resolving one
+        // would trap in the generated factory.
+        self.initialTabs = tabs.filter(\.isAvailable)
         self.pendingSelectionIndex = selectedIndex
         self.tabBarVisibility = visibility
     }
 
-    /// Resolves the initial tabs and selection.
-    ///
-    /// Runs once; later calls do nothing. The framework calls this; apps don't
-    /// need to.
-    ///
-    /// - Parameter coordinator: The owning coordinator.
-    public func setup(for coordinator: Coordinator) {
+    func setup(for coordinator: Coordinator) {
         guard !isSetup else { return }
         isSetup = true
         self.tabs = initialTabs.map {
-            var t = $0.resolvedValue(for: coordinator)
-            t.coordinatable?.attach(to: coordinator, navigationLayer: coordinator.hasLayerNavigationCoordinatable, presentation: presentedAs)
-
-            if let presentedAs = presentedAs {
-                t.setPushType(presentedAs)
-                propagateDestinationType(to: t.coordinatable, as: presentedAs)
-            }
-
-            return t
+            var tab = $0.resolvedValue(for: coordinator)
+            tab.coordinatable?.attach(to: coordinator, navigationLayer: hasLayerNavigationCoordinator, presentation: presentedAs)
+            tab.pushType = presentedAs
+            return tab
         }
 
-        if let pendingMeta = pendingSelectionFirstMeta,
-           let foundTab = tabs.first(where: { destination in
-               guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-               return destinationMeta == pendingMeta
-           }) {
-            selectedTab = foundTab.id
-        } else if let pendingMeta = pendingSelectionLastMeta,
-                  let foundTab = tabs.last(where: { destination in
-                      guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-                      return destinationMeta == pendingMeta
-                  }) {
-            selectedTab = foundTab.id
-        } else if let pendingIndex = pendingSelectionIndex,
-                  pendingIndex >= 0 && pendingIndex < tabs.count {
-            selectedTab = tabs[pendingIndex].id
+        if let pendingSelectionFirstMeta, let tab = tabs.first(where: { $0.matches(pendingSelectionFirstMeta) }) {
+            selectedTab = tab.id
+        } else if let pendingSelectionLastMeta, let tab = tabs.last(where: { $0.matches(pendingSelectionLastMeta) }) {
+            selectedTab = tab.id
+        } else if let pendingSelectionIndex, tabs.indices.contains(pendingSelectionIndex) {
+            selectedTab = tabs[pendingSelectionIndex].id
         } else {
             selectedTab = tabs.first?.id
         }
@@ -130,31 +112,6 @@ public class TabItems<Coordinator: TabCoordinatable>: AnyTabItems {
         pendingSelectionFirstMeta = nil
         pendingSelectionLastMeta = nil
         initialTabs = []
-    }
-
-    /// Records the hosting coordinator.
-    ///
-    /// The framework calls this; apps don't need to.
-    public func setParent(_ parent: any Coordinatable) {
-        self.parent = parent
-    }
-
-    func setTabBarVisibility(_ value: Visibility) {
-        self.tabBarVisibility = value
-    }
-
-    private func propagateDestinationType(to coordinatable: (any Coordinatable)?, as type: PresentationType) {
-        guard let coordinatable = coordinatable else { return }
-
-        if let flowCoordinator = coordinatable as? any FlowCoordinatable {
-            flowCoordinator.setPresentedAs(type)
-        } else if let tabCoordinator = coordinatable as? any TabCoordinatable {
-            tabCoordinator.setPresentedAs(type)
-        } else if let rootCoordinator = coordinatable as? any RootCoordinatable {
-            rootCoordinator.setPresentedAs(type)
-        } else if let splitCoordinator = coordinatable as? any SplitCoordinatable {
-            splitCoordinator.setPresentedAs(type)
-        }
     }
 }
 
@@ -167,15 +124,7 @@ extension TabItems {
             pendingSelectionIndex = nil
             return nil
         }
-
-        if let foundTab = tabs.first(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == tab
-        }) {
-            withScaffoldingAnimation(animation) { selectedTab = foundTab.id }
-            return foundTab
-        }
-        return nil
+        return select(tabs.first { $0.matches(tab) })
     }
 
     func select(last tab: Coordinator.Destinations.Meta) -> Destination? {
@@ -186,57 +135,46 @@ extension TabItems {
             pendingSelectionIndex = nil
             return nil
         }
-
-        if let foundTab = tabs.last(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == tab
-        }) {
-            withScaffoldingAnimation(animation) { selectedTab = foundTab.id }
-            return foundTab
-        }
-        return nil
+        return select(tabs.last { $0.matches(tab) })
     }
 
     func select(_ index: Int) -> Destination? {
         guard isSetup else {
-            if index >= 0 && index < initialTabs.count {
+            if initialTabs.indices.contains(index) {
                 pendingSelectionIndex = index
                 pendingSelectionFirstMeta = nil
                 pendingSelectionLastMeta = nil
             }
             return nil
         }
-
-        guard index >= 0 && index < tabs.count else { return nil }
-        let selectedDestination = tabs[index]
-        withScaffoldingAnimation(animation) { selectedTab = selectedDestination.id }
-        return selectedDestination
+        return select(tabs.indices.contains(index) ? tabs[index] : nil)
     }
 
     func select(_ id: UUID) -> Destination? {
         // Destination IDs do not exist until setup, so a cold ID lookup
         // cannot match and must leave any pending selection intact.
         guard isSetup else { return nil }
+        return select(tabs.first { $0.id == id })
+    }
 
-        if let foundTab = tabs.first(where: { $0.id == id }) {
-            withScaffoldingAnimation(animation) { selectedTab = foundTab.id }
-            return foundTab
-        }
-        return nil
+    private func select(_ tab: Destination?) -> Destination? {
+        guard let tab else { return nil }
+        withScaffoldingAnimation(animation) { selectedTab = tab.id }
+        return tab
+    }
+
+    /// Tabs arrive attached to the coordinator; an inherited presentation
+    /// only fills in for a destination that has none of its own.
+    private func adopting(_ tab: Destination) -> Destination {
+        var tab = tab
+        if tab.pushType == nil { tab.pushType = presentedAs }
+        return tab
     }
 
     func setTabs(_ tabs: [Destination]) {
         let removed = self.tabs.filter { old in !tabs.contains { $0.id == old.id } }
         withScaffoldingAnimation(animation) {
-            self.tabs = tabs.map { tab in
-                var mutableTab = tab
-                if let presentedAs = presentedAs, mutableTab.pushType == nil {
-                    mutableTab.setPushType(presentedAs)
-                    propagateDestinationType(to: mutableTab.coordinatable, as: presentedAs)
-                }
-                return mutableTab
-            }
-
+            self.tabs = tabs.map(adopting)
             if !self.tabs.contains(where: { $0.id == selectedTab }) {
                 self.selectedTab = self.tabs.first?.id
             }
@@ -244,95 +182,28 @@ extension TabItems {
         resolveDismissals(removed)
     }
 
-    func appendTab(_ tab: Destination) -> Destination {
-        var mutableTab = tab
-        if let presentedAs = presentedAs, mutableTab.pushType == nil {
-            mutableTab.setPushType(presentedAs)
-            propagateDestinationType(to: mutableTab.coordinatable, as: presentedAs)
-        }
-
+    /// Inserts at `index`, clamped to the valid range; `nil` appends.
+    func insertTab(_ tab: Destination, at index: Int? = nil) -> Destination {
+        let tab = adopting(tab)
         withScaffoldingAnimation(animation) {
-            tabs.append(mutableTab)
-
+            tabs.insert(tab, at: index.map { max(0, min($0, tabs.count)) } ?? tabs.count)
             if selectedTab == nil {
-                selectedTab = mutableTab.id
+                selectedTab = tab.id
             }
         }
-
-        return mutableTab
-    }
-
-    func insertTab(_ tab: Destination, at index: Int) -> Destination {
-        var mutableTab = tab
-        if let presentedAs = presentedAs, mutableTab.pushType == nil {
-            mutableTab.setPushType(presentedAs)
-            propagateDestinationType(to: mutableTab.coordinatable, as: presentedAs)
-        }
-
-        withScaffoldingAnimation(animation) {
-            let clampedIndex = max(0, min(index, tabs.count))
-            tabs.insert(mutableTab, at: clampedIndex)
-
-            if selectedTab == nil {
-                selectedTab = mutableTab.id
-            }
-        }
-
-        return mutableTab
+        return tab
     }
 
     func removeFirstTab(_ meta: Coordinator.Destinations.Meta) {
-        guard let index = tabs.firstIndex(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        }) else { return }
-
-        let removedTab = withScaffoldingAnimation(animation) {
-            let removed = tabs.remove(at: index)
-            if selectedTab == removed.id {
-                selectedTab = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)].id
-            }
-            return removed
-        }
-        removedTab.resolveDismissal()
-    }
-
-    func setBadge(_ value: String?, forFirst meta: Coordinator.Destinations.Meta) {
-        guard let index = tabs.firstIndex(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        }) else { return }
-        tabs[index].badge = value
-    }
-
-    func badge(forFirst meta: Coordinator.Destinations.Meta) -> String? {
-        tabs.first(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        })?.badge
-    }
-
-    func setTabAccessibilityIdentifier(_ identifier: String?, forFirst meta: Coordinator.Destinations.Meta) {
-        guard let index = tabs.firstIndex(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        }) else { return }
-        tabs[index].accessibilityIdentifier = identifier
-    }
-
-    func tabAccessibilityIdentifier(forFirst meta: Coordinator.Destinations.Meta) -> String? {
-        tabs.first(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        })?.accessibilityIdentifier
+        removeTab(at: tabs.firstIndex { $0.matches(meta) })
     }
 
     func removeLastTab(_ meta: Coordinator.Destinations.Meta) {
-        guard let index = tabs.lastIndex(where: { destination in
-            guard let destinationMeta = destination.meta as? Coordinator.Destinations.Meta else { return false }
-            return destinationMeta == meta
-        }) else { return }
+        removeTab(at: tabs.lastIndex { $0.matches(meta) })
+    }
 
+    private func removeTab(at index: Int?) {
+        guard let index else { return }
         let removedTab = withScaffoldingAnimation(animation) {
             let removed = tabs.remove(at: index)
             if selectedTab == removed.id {
@@ -342,17 +213,39 @@ extension TabItems {
         }
         removedTab.resolveDismissal()
     }
-
 }
 
 @MainActor
 protocol _MutableTabItems: AnyTabItems, _MutableCoordinatableData {
-    var animation: Animation? { get set }
     var tabs: [Destination] { get set }
     var selectedTab: UUID? { get set }
     var tabBarVisibility: Visibility { get set }
-    var presentedAs: PresentationType? { get set }
     var modals: [Destination] { get set }
 }
 
-extension TabItems: _MutableTabItems {}
+extension TabItems: _MutableTabItems {
+    var kindLabel: String { "tab" }
+
+    var structure: [(role: HierarchyRole, destination: Destination)] {
+        tabs.enumerated().map { index, tab in
+            (.tab(index: index, isSelected: tab.id == selectedTab), tab)
+        }
+    }
+
+    func updateStructure(_ transform: (Destination) -> Destination) {
+        tabs = tabs.map(transform)
+    }
+
+    func structuralNavigationLayer(inherited: Bool) -> Bool { inherited }
+
+    var structuralChildDismissesOwner: Bool { false }
+
+    var forwardedDestination: Destination? {
+        tabs.first { $0.id == selectedTab }
+    }
+
+    var entries: [Destination] {
+        get { modals }
+        set { modals = newValue }
+    }
+}

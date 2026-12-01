@@ -40,8 +40,7 @@ public enum HierarchyRole: Equatable, Sendable {
 
 /// One destination in a snapshot of the coordinator tree.
 ///
-/// Taking a snapshot never creates coordinators. A child that does not exist
-/// yet has ``hasCoordinator`` set to `true` and ``coordinator`` set to `nil`.
+/// Taking a snapshot never creates coordinators or runs route factories.
 @MainActor
 public struct HierarchyNode {
     /// How the owner displays this destination.
@@ -50,10 +49,10 @@ public struct HierarchyNode {
     /// The destination's route case, without its payload.
     public let meta: any DestinationMeta
 
-    /// The child coordinator, or `nil` for a view route or a child not yet created.
+    /// The child coordinator, or `nil` for a view route.
     public let coordinator: (any Coordinatable)?
 
-    /// Whether the route builds a child coordinator, created or not.
+    /// Whether the route builds a child coordinator: `coordinator != nil`.
     public let hasCoordinator: Bool
 
     /// The child coordinator's destinations, recursively. Empty for a view route.
@@ -81,76 +80,24 @@ public extension Coordinatable {
     /// A container that has not resolved its initial destinations returns an
     /// empty array; in tests, call `activated()` first. See <doc:Orientation>.
     func hierarchySnapshot() -> [HierarchyNode] {
-        if let flow = self as? any FlowCoordinatable {
-            var nodes: [HierarchyNode] = []
-            if let root = flow._stack.root {
-                nodes.append(_node(for: root, role: .root))
-            }
-            for destination in flow._stack.destinations {
-                nodes.append(_node(for: destination, role: .init(destination.pushType)))
-            }
-            return nodes
-        }
-
-        if let tab = self as? any TabCoordinatable {
-            let items = tab._tabItems
-            var nodes = items.tabs.enumerated().map { index, destination in
-                _node(
-                    for: destination,
-                    role: .tab(index: index, isSelected: destination.id == items.selectedTab)
-                )
-            }
-            nodes += items.modals.map { _node(for: $0, role: .init($0.pushType)) }
-            return nodes
-        }
-
-        if let root = self as? any RootCoordinatable {
-            var nodes: [HierarchyNode] = []
-            if let rootDestination = root._root.root {
-                nodes.append(_node(for: rootDestination, role: .root))
-            }
-            nodes += root._root.modals.map { _node(for: $0, role: .init($0.pushType)) }
-            return nodes
-        }
-
-        if let split = self as? any SplitCoordinatable {
-            let columns = split._columns
-            var nodes: [HierarchyNode] = []
-            if let sidebar = columns.sidebar {
-                nodes.append(_node(for: sidebar, role: .column(.sidebar)))
-            }
-            if let content = columns.content {
-                nodes.append(_node(for: content, role: .column(.content)))
-            }
-            if let detail = columns.detail {
-                nodes.append(_node(for: detail, role: .column(.detail)))
-            }
-            nodes += columns.modals.map { _node(for: $0, role: .init($0.pushType)) }
-            return nodes
-        }
-
-        return []
+        guard let storage = _storage else { return [] }
+        return storage.structure.map { _node(for: $0.destination, role: $0.role) }
+            + storage.entries.map { _node(for: $0, role: .init($0.pushType)) }
     }
 }
 
 @MainActor
 extension Coordinatable {
     /// Label used by ``debugHierarchy()`` for this coordinator's kind.
-    var _kindLabel: String {
-        if self is any FlowCoordinatable { return "flow" }
-        if self is any TabCoordinatable { return "tab" }
-        if self is any RootCoordinatable { return "root" }
-        if self is any SplitCoordinatable { return "split" }
-        return "coordinator"
-    }
+    var _kindLabel: String { _storage?.kindLabel ?? "coordinator" }
 
     private func _node(for destination: Destination, role: HierarchyRole) -> HierarchyNode {
-        let child = destination.materializedCoordinatable
+        let child = destination.coordinatable
         return HierarchyNode(
             role: role,
             meta: destination.meta,
             coordinator: child,
-            hasCoordinator: destination.hasCoordinatable,
+            hasCoordinator: child != nil,
             children: child?.hierarchySnapshot() ?? []
         )
     }

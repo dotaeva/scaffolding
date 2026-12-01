@@ -5,27 +5,6 @@
 
 import Testing
 
-/// Legacy yield-count waiting. Use the deadline-based overload instead.
-/// This overload remains for source compatibility with explicit `iterations:`.
-@available(*, deprecated, message: "Use the timeout: overload, which waits against a deadline and returns success or failure.")
-@MainActor
-public func waitUntil(
-    _ condition: @MainActor () -> Bool,
-    iterations: Int,
-    _ comment: Comment? = nil,
-    sourceLocation: SourceLocation = #_sourceLocation
-) async {
-    for _ in 0..<max(0, iterations) {
-        if Task.isCancelled { return }
-        if condition() { return }
-        await Task.yield()
-    }
-    Issue.record(
-        comment ?? "waitUntil timed out after \(iterations) yields",
-        sourceLocation: sourceLocation
-    )
-}
-
 /// Waits until a condition holds or a monotonic deadline is reached.
 /// Returns false on cancellation without recording an issue. A timeout records
 /// an issue at the call site and returns false, so callers can stop the test.

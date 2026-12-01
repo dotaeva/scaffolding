@@ -9,29 +9,9 @@ import SwiftUI
 
 @MainActor
 extension View {
-    /// Applies presenter-side sheet configuration to presented content.
-    @ViewBuilder
-    func applySheetConfiguration(_ configuration: LegacySheetConfiguration?) -> some View {
-        if let configuration {
-            let base = self
-                .presentationDragIndicator(configuration.dragIndicator)
-                .interactiveDismissDisabled(configuration.interactiveDismissDisabled)
-            if configuration.detents.isEmpty {
-                base
-            } else {
-                base.presentationDetents(configuration.detents)
-            }
-        } else {
-            self
-        }
-    }
-}
-
-@MainActor
-extension View {
     /// Applies a sheet + full-screen cover to a host coordinator that
     /// stores its modals in an array. Dismissal removes the matching
-    /// destination and resolves its lifecycle callback.
+    /// destination and resolves its awaiting callers.
     ///
     /// macOS has no full-screen cover, so covers are folded into the
     /// sheet presentation there — a `present(_:as: .fullScreenCover)`
@@ -67,7 +47,6 @@ extension View {
         ) { destination in
             modalContent(destination)
                 .id(destination.id)
-                .applySheetConfiguration(destination.sheetConfiguration)
         }
 
 #if os(macOS)
@@ -91,56 +70,19 @@ extension View {
 }
 
 @MainActor
-public extension View {
+extension View {
     /// Injects a coordinator and its ancestors into this view's environment.
     ///
-    /// Scaffolding applies this to every view it manages. Each coordinator is
-    /// injected unless it opts out with `@Scaffoldable(injectsCoordinator: false)`;
-    /// an opted-out coordinator's ancestors are still injected. Any other
-    /// `Observable` class is injected as is; other values leave the view
-    /// unchanged.
-    ///
-    /// - Parameter object: The coordinator or observable object to inject.
-    /// - Returns: The view with the environment applied.
-    func environmentCoordinatable(_ object: Any) -> AnyView {
-        let mirror = Mirror(reflecting: object)
-
-        guard mirror.displayStyle == .class else {
-            return AnyView(self)
-        }
-
-        let observableObject = object as AnyObject
-
-        if let observable = observableObject as? (any AnyObject & Observable) {
-            var coordinators: [any AnyObject & Observable] = []
-
-            // Self injects only if it opts in. Coordinators that opt out
-            // are still walked for their parents — opt-out hides only
-            // the coordinator itself from descendant environments.
-            if let coordinatable = observable as? any Coordinatable {
-                if coordinatable._injectsCoordinator {
-                    coordinators.append(observable)
-                }
-                var currentParent = coordinatable.parent
-                while let parent = currentParent {
-                    if let parentObservable = parent as? (any AnyObject & Observable),
-                       parent._injectsCoordinator {
-                        coordinators.append(parentObservable)
-                    }
-                    currentParent = parent.parent
-                }
-            } else {
-                coordinators.append(observable)
+    /// Applied to every view Scaffolding manages.
+    func environmentCoordinatable(_ coordinator: any Coordinatable) -> AnyView {
+        var result: any View = self
+        var current: (any Coordinatable)? = coordinator
+        while let coordinator = current {
+            if let observable = coordinator as? (any AnyObject & Observable) {
+                result = result.environment(observable)
             }
-
-            var result: any View = self
-            for coordinator in coordinators {
-                result = result.environment(coordinator)
-            }
-
-            return AnyView(result)
+            current = coordinator.parent
         }
-
-        return AnyView(self)
+        return AnyView(result)
     }
 }

@@ -19,13 +19,12 @@ public protocol CoordinatableView: View {
 }
 
 @MainActor
-public extension CoordinatableView {
+extension CoordinatableView {
     /// Renders a destination's view or child coordinator, with its owner
     /// injected into the environment.
     ///
     /// When the owner is another coordinator, such as a pushed child flow
     /// sharing this stack, the owner's `customize(_:)` wraps the result.
-    /// Framework use.
     @ViewBuilder
     func wrappedView(_ destination: Destination) -> some View {
         let content = Group {

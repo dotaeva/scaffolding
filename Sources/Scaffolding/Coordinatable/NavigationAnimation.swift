@@ -16,8 +16,8 @@ public enum NavigationAnimation {
 ///
 /// ```swift
 /// withNavigationTransaction(animation: .disabled) {
-///     let tabs = app.setRoot(.main, expecting: MainTabCoordinator.self)
-///     let home = tabs?.selectFirstTab(.home, expecting: HomeCoordinator.self)
+///     let tabs = app.setRoot(.main)            // typed routes return the child
+///     let home = tabs?.selectFirstTab(.home)
 ///     home?.route(to: .detail(id: 42))
 /// }
 /// ```

@@ -26,9 +26,9 @@ import os.log
 ///
 ///     private(set) var selectedPlanetID: Int?
 ///
-///     func sidebar() -> some View { SidebarList() }
-///     func placeholder() -> some View { ContentUnavailableView.search }
-///     func planet(id: Int) -> any Coordinatable { PlanetFlowCoordinator(id: id) }
+///     @Route func sidebar() -> some View { SidebarList() }
+///     @Route func placeholder() -> some View { ContentUnavailableView.search }
+///     @Route func planet(id: Int) -> PlanetFlowCoordinator { PlanetFlowCoordinator(id: id) }
 /// }
 ///
 /// extension LibraryCoordinator {
@@ -51,11 +51,8 @@ import os.log
 /// ### Replacing Columns
 ///
 /// - ``setSidebar(_:policy:)``
-/// - ``setSidebar(_:policy:expecting:)``
 /// - ``setContent(_:policy:)``
-/// - ``setContent(_:policy:expecting:)``
 /// - ``setDetail(_:policy:)``
-/// - ``setDetail(_:policy:expecting:)``
 /// - ``removeContent()``
 ///
 /// ### Reading Column State
@@ -77,9 +74,7 @@ import os.log
 /// ### Presenting and Receiving Results
 ///
 /// - ``Coordinatable/present(_:as:policy:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:)``
 /// - ``Coordinatable/present(_:as:policy:awaiting:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:awaiting:)``
 ///
 /// ### Closing Flows and Modals
 ///
@@ -99,20 +94,6 @@ import os.log
 /// ### Type-Erased State
 ///
 /// - ``anySplitColumns``
-///
-/// ### Presentation Context
-///
-/// - ``setPresentedAs(_:)``
-///
-/// ### Deprecated Compatibility
-///
-/// - ``present(_:as:policy:onDismiss:)``
-/// - ``present(_:as:policy:onDismiss:_:)``
-/// - ``present(_:as:policy:onDismiss:expecting:)``
-/// - ``presentAndWait(_:as:policy:)``
-/// - ``setContent(_:policy:_:)``
-/// - ``setDetail(_:policy:_:)``
-/// - ``setSidebar(_:policy:_:)``
 @MainActor
 public protocol SplitCoordinatable: Coordinatable where ViewType == SplitCoordinatableView {
     /// The container holding this coordinator's columns, layout, and modal
@@ -124,9 +105,6 @@ public protocol SplitCoordinatable: Coordinatable where ViewType == SplitCoordin
 
     /// Type-erased, read-only access to ``columns``.
     var anySplitColumns: any AnySplitColumns { get }
-
-    /// Framework access that does not resolve initial destinations.
-    var _uninitializedSplitColumns: any AnySplitColumns { get }
 }
 
 @MainActor
@@ -134,8 +112,6 @@ public extension SplitCoordinatable {
     var _dataId: ObjectIdentifier {
         columns.id
     }
-
-    var _uninitializedSplitColumns: any AnySplitColumns { columns }
 
     var anySplitColumns: any AnySplitColumns {
         columns.setup(for: self)
@@ -157,14 +133,6 @@ public extension SplitCoordinatable {
 
     var hasLayerNavigationCoordinatable: Bool {
         columns.hasLayerNavigationCoordinator
-    }
-
-    func setHasLayerNavigationCoordinatable(_ value: Bool) {
-        updateNavigationContext(navigationLayer: value, presentation: inheritedPresentation)
-    }
-
-    func setParent(_ parent: any Coordinatable) {
-        columns.setParent(parent)
     }
 }
 
@@ -247,6 +215,9 @@ public extension SplitCoordinatable {
     ///   - policy: `.distinct` skips the change when the column already
     ///     shows this case. Defaults to `.always`.
     /// - Returns: `self` for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func setDetail(_ destination: Destinations, policy: RoutePolicy = .always) -> Self {
         guard !columnPolicySkips(destination, column: .detail, policy: policy) else { return self }
@@ -264,6 +235,9 @@ public extension SplitCoordinatable {
     ///   - policy: `.distinct` skips the change when the column already
     ///     shows this case. Defaults to `.always`.
     /// - Returns: `self` for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func setContent(_ destination: Destinations, policy: RoutePolicy = .always) -> Self {
         guard !columnPolicySkips(destination, column: .content, policy: policy) else { return self }
@@ -295,6 +269,9 @@ public extension SplitCoordinatable {
     ///   - policy: `.distinct` skips the change when the column already
     ///     shows this case. Defaults to `.always`.
     /// - Returns: `self` for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func setSidebar(_ destination: Destinations, policy: RoutePolicy = .always) -> Self {
         guard !columnPolicySkips(destination, column: .sidebar, policy: policy) else { return self }
@@ -303,79 +280,13 @@ public extension SplitCoordinatable {
     }
 }
 
-// MARK: - Column navigation, typed callbacks
-
-@MainActor
-public extension SplitCoordinatable {
-    /// Deprecated. Use ``setDetail(_:policy:expecting:)`` instead.
-    ///
-    /// Continue through the returned child instead of a callback.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func setDetail<T: Coordinatable>(
-        _ destination: Destinations,
-        policy: RoutePolicy = .always,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard !columnPolicySkips(destination, column: .detail, policy: policy) else { return self }
-        if let coordinator = performSetColumn(.detail, to: destination)?.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``setContent(_:policy:expecting:)`` instead.
-    ///
-    /// Continue through the returned child instead of a callback.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func setContent<T: Coordinatable>(
-        _ destination: Destinations,
-        policy: RoutePolicy = .always,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard !columnPolicySkips(destination, column: .content, policy: policy) else { return self }
-        if let coordinator = performSetColumn(.content, to: destination)?.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``setSidebar(_:policy:expecting:)`` instead.
-    ///
-    /// Continue through the returned child instead of a callback.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func setSidebar<T: Coordinatable>(
-        _ destination: Destinations,
-        policy: RoutePolicy = .always,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard !columnPolicySkips(destination, column: .sidebar, policy: policy) else { return self }
-        if let coordinator = performSetColumn(.sidebar, to: destination)?.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-}
-
 // MARK: - Column navigation, typed child resolution
 
 @MainActor
 public extension SplitCoordinatable {
-    /// Replaces the detail column and returns the child as `T`, or `nil` for
-    /// a view route or another type. The navigation happens either way.
-    ///
-    /// A `.distinct` skip returns `nil` without navigating. Use the child to
-    /// continue a deep link; see <doc:DeepLinking>.
-    ///
-    /// - Parameters:
-    ///   - destination: The destination to show.
-    ///   - policy: `.distinct` skips the change when the column already
-    ///     shows this case. Defaults to `.always`.
-    ///   - coordinatorType: The child type the route builds.
-    /// - Returns: The child, or `nil`.
-    func setDetail<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _setDetail<T: Coordinatable>(
         _ destination: Destinations,
         policy: RoutePolicy = .always,
         expecting coordinatorType: T.Type
@@ -384,12 +295,9 @@ public extension SplitCoordinatable {
         return performSetColumn(.detail, to: destination)?.coordinatable as? T
     }
 
-    /// Replaces the content column and returns the child as `T`, or `nil`
-    /// for a view route or another type. The navigation happens either way.
-    ///
-    /// Adds the column when the split has only two. A `.distinct` skip
-    /// returns `nil` without navigating.
-    func setContent<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _setContent<T: Coordinatable>(
         _ destination: Destinations,
         policy: RoutePolicy = .always,
         expecting coordinatorType: T.Type
@@ -398,11 +306,9 @@ public extension SplitCoordinatable {
         return performSetColumn(.content, to: destination)?.coordinatable as? T
     }
 
-    /// Replaces the sidebar column and returns the child as `T`, or `nil`
-    /// for a view route or another type. The navigation happens either way.
-    ///
-    /// A `.distinct` skip returns `nil` without navigating.
-    func setSidebar<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _setSidebar<T: Coordinatable>(
         _ destination: Destinations,
         policy: RoutePolicy = .always,
         expecting coordinatorType: T.Type
@@ -456,18 +362,7 @@ extension SplitCoordinatable {
         guard destination.isAvailable else { return true }
         guard case .distinct = policy else { return false }
         _ = _resolvedSplitColumns // resolve initial columns before comparing
-        guard let currentMeta = columns.destination(for: column)?.meta as? Destinations.Meta else {
-            return false
-        }
-        return currentMeta == destination.meta
-    }
-}
-
-public extension SplitCoordinatable {
-    /// Records the presentation style this coordinator inherits from a
-    /// presented host. The framework calls it; apps don't need to.
-    func setPresentedAs(_ type: PresentationType) {
-        inheritPresentation(type)
+        return columns.destination(for: column)?.matches(destination.meta) ?? false
     }
 }
 

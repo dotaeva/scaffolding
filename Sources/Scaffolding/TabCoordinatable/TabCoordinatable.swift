@@ -19,10 +19,10 @@ import Observation
 /// final class MainTabCoordinator: @MainActor TabCoordinatable {
 ///     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .settings])
 ///
-///     func home() -> (any Coordinatable, some View) {
+///     @Route func home() -> (any Coordinatable, some View) {
 ///         (HomeCoordinator(), Label("Home", systemImage: "house"))
 ///     }
-///     func settings() -> (some View, some View) {
+///     @Route func settings() -> (some View, some View) {
 ///         (SettingsView(), Label("Settings", systemImage: "gear"))
 ///     }
 /// }
@@ -37,9 +37,7 @@ import Observation
 /// ### Selecting Tabs
 ///
 /// - ``selectFirstTab(_:)``
-/// - ``selectFirstTab(_:expecting:)``
 /// - ``selectLastTab(_:)``
-/// - ``selectLastTab(_:expecting:)``
 /// - ``select(index:)``
 /// - ``select(index:expecting:)``
 /// - ``select(id:)``
@@ -56,9 +54,7 @@ import Observation
 /// ### Adding and Removing Tabs
 ///
 /// - ``appendTab(_:)``
-/// - ``appendTab(_:expecting:)``
 /// - ``insertTab(_:at:)``
-/// - ``insertTab(_:at:expecting:)``
 /// - ``removeFirstTab(_:)``
 /// - ``removeLastTab(_:)``
 /// - ``setTabs(_:)``
@@ -75,9 +71,7 @@ import Observation
 /// ### Presenting and Receiving Results
 ///
 /// - ``Coordinatable/present(_:as:policy:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:)``
 /// - ``Coordinatable/present(_:as:policy:awaiting:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:awaiting:)``
 ///
 /// ### Closing Flows and Modals
 ///
@@ -97,23 +91,6 @@ import Observation
 /// ### Type-Erased State
 ///
 /// - ``anyTabItems``
-///
-/// ### Presentation Context
-///
-/// - ``setPresentedAs(_:)``
-///
-/// ### Deprecated Compatibility
-///
-/// - ``appendTab(_:_:)``
-/// - ``insertTab(_:at:_:)``
-/// - ``present(_:as:policy:onDismiss:)``
-/// - ``present(_:as:policy:onDismiss:_:)``
-/// - ``present(_:as:policy:onDismiss:expecting:)``
-/// - ``presentAndWait(_:as:policy:)``
-/// - ``select(id:_:)``
-/// - ``select(index:_:)``
-/// - ``selectFirstTab(_:_:)``
-/// - ``selectLastTab(_:_:)``
 @MainActor
 public protocol TabCoordinatable: Coordinatable where ViewType == TabCoordinatableView {
     /// The container holding this coordinator's tabs, selection, and modal requests.
@@ -121,9 +98,6 @@ public protocol TabCoordinatable: Coordinatable where ViewType == TabCoordinatab
 
     /// The tab container as a read-only, type-erased value, with initial tabs resolved.
     var anyTabItems: any AnyTabItems { get }
-
-    /// Framework plumbing: the container without resolving its initial tabs.
-    var _uninitializedTabItems: any AnyTabItems { get }
 
     /// Decides whether a user tap selects `tab`.
     ///
@@ -158,8 +132,6 @@ public extension TabCoordinatable {
         tabItems.id
     }
 
-    var _uninitializedTabItems: any AnyTabItems { tabItems }
-
     var anyTabItems: any AnyTabItems {
         tabItems.setup(for: self)
         return tabItems
@@ -182,14 +154,6 @@ public extension TabCoordinatable {
         tabItems.hasLayerNavigationCoordinator
     }
 
-    func setHasLayerNavigationCoordinatable(_ value: Bool) {
-        updateNavigationContext(navigationLayer: value, presentation: inheritedPresentation)
-    }
-
-    func setParent(_ parent: any Coordinatable) {
-        tabItems.setParent(parent)
-    }
-
     /// Shows or hides the native tab bar.
     ///
     /// Takes effect on iOS, iPadOS, and Mac Catalyst. Hide it when you render a
@@ -197,7 +161,7 @@ public extension TabCoordinatable {
     ///
     /// - Parameter value: `.automatic`, `.visible`, or `.hidden`.
     func setTabBarVisibility(_ value: Visibility) {
-        tabItems.setTabBarVisibility(value)
+        tabItems.tabBarVisibility = value
     }
 }
 
@@ -246,6 +210,7 @@ public extension TabCoordinatable {
     ///
     /// - Parameter tab: The tab case to select.
     /// - Returns: `self` for chaining.
+    @_disfavoredOverload
     @discardableResult
     func selectFirstTab(_ tab: Destinations.Meta) -> Self {
         let _ = tabItems.select(first: tab)
@@ -259,6 +224,7 @@ public extension TabCoordinatable {
     ///
     /// - Parameter tab: The tab case to select.
     /// - Returns: `self` for chaining.
+    @_disfavoredOverload
     @discardableResult
     func selectLastTab(_ tab: Destinations.Meta) -> Self {
         let _ = tabItems.select(last: tab)
@@ -298,20 +264,17 @@ public extension TabCoordinatable {
     /// `nil`. The first new tab is selected. To keep a tab's history, select it
     /// instead.
     ///
+    /// Cases unavailable on the current OS are left out, as they are in the
+    /// initializer. When none of the requested cases is available, the
+    /// existing tabs stay.
+    ///
     /// - Parameter tabs: The new tab cases, in display order.
     /// - Returns: `self` for chaining.
     @discardableResult
     func setTabs(_ tabs: [Destinations]) -> Self {
-        guard tabs.allSatisfy(\.isAvailable) else { return self }
-        tabItems.setup(for: self)
-        let tabs = tabs.map {
-            let t = $0.resolvedValue(for: self)
-            t.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-            return t
-        }
-
-        tabItems.setTabs(tabs)
-
+        let available = tabs.filter(\.isAvailable)
+        guard !available.isEmpty || tabs.isEmpty else { return self }
+        tabItems.setTabs(available.map(makeTab))
         return self
     }
 
@@ -321,15 +284,10 @@ public extension TabCoordinatable {
     ///
     /// - Parameter tab: The tab case to add.
     /// - Returns: `self` for chaining.
+    @_disfavoredOverload
     @discardableResult
     func appendTab(_ tab: Destinations) -> Self {
-        guard tab.isAvailable else { return self }
-        tabItems.setup(for: self)
-        let tab = tab.resolvedValue(for: self)
-        tab.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-
-        let _ = tabItems.appendTab(tab)
-
+        _ = addTab(tab, at: nil)
         return self
     }
 
@@ -341,15 +299,10 @@ public extension TabCoordinatable {
     ///   - tab: The tab case to insert.
     ///   - index: The position, clamped to the valid range.
     /// - Returns: `self` for chaining.
+    @_disfavoredOverload
     @discardableResult
     func insertTab(_ tab: Destinations, at index: Int) -> Self {
-        guard tab.isAvailable else { return self }
-        tabItems.setup(for: self)
-        let tab = tab.resolvedValue(for: self)
-        tab.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-
-        let _ = tabItems.insertTab(tab, at: index)
-
+        _ = addTab(tab, at: index)
         return self
     }
 
@@ -399,8 +352,7 @@ public extension TabCoordinatable {
     /// - Returns: `self` for chaining.
     @discardableResult
     func setBadge(_ value: String?, for tab: Destinations.Meta) -> Self {
-        _ = _resolvedTabItems // resolve tabs before the first render if needed
-        tabItems.setBadge(value, forFirst: tab)
+        if let index = firstTabIndex(tab) { tabItems.tabs[index].badge = value }
         return self
     }
 
@@ -421,8 +373,7 @@ public extension TabCoordinatable {
     ///
     /// Returns `nil` when that tab has no badge or no tab matches.
     func badge(for tab: Destinations.Meta) -> String? {
-        _ = _resolvedTabItems // resolve tabs before the first render if needed
-        return tabItems.badge(forFirst: tab)
+        firstTabIndex(tab).flatMap { tabItems.tabs[$0].badge }
     }
 
     /// Sets or clears the accessibility identifier on the first tab whose case
@@ -445,8 +396,7 @@ public extension TabCoordinatable {
     /// - Returns: `self` for chaining.
     @discardableResult
     func setTabAccessibilityIdentifier(_ identifier: String?, for tab: Destinations.Meta) -> Self {
-        _ = _resolvedTabItems // resolve tabs before the first render if needed
-        tabItems.setTabAccessibilityIdentifier(identifier, forFirst: tab)
+        if let index = firstTabIndex(tab) { tabItems.tabs[index].accessibilityIdentifier = identifier }
         return self
     }
 
@@ -455,8 +405,7 @@ public extension TabCoordinatable {
     ///
     /// Returns `nil` when that tab has none or no tab matches.
     func tabAccessibilityIdentifier(for tab: Destinations.Meta) -> String? {
-        _ = _resolvedTabItems // resolve tabs before the first render if needed
-        return tabItems.tabAccessibilityIdentifier(forFirst: tab)
+        firstTabIndex(tab).flatMap { tabItems.tabs[$0].accessibilityIdentifier }
     }
 
     /// The position of the selected tab, or `nil` when there are no tabs.
@@ -477,124 +426,32 @@ public extension TabCoordinatable {
 
     /// Returns whether any tab has the case `meta`.
     func isInTabItems(_ meta: Destinations.Meta) -> Bool {
-        _resolvedTabItems.tabs.contains { tab in
-            guard let tabMeta = tab.meta as? Self.Destinations.Meta else { return false }
-            return tabMeta == meta
-        }
+        firstTabIndex(meta) != nil
     }
 }
 
 @MainActor
-public extension TabCoordinatable {
-    /// Deprecated. Use ``selectFirstTab(_:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func selectFirstTab<T: Coordinatable>(
-        _ tab: Destinations.Meta,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        _ = _resolvedTabItems // resolve tabs so cold-launch deep links fire the callback
-        if let dest = tabItems.select(first: tab),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``selectLastTab(_:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func selectLastTab<T: Coordinatable>(
-        _ tab: Destinations.Meta,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        _ = _resolvedTabItems // resolve tabs so cold-launch deep links fire the callback
-        if let dest = tabItems.select(last: tab),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``select(index:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func select<T: Coordinatable>(
-        index: Int,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        _ = _resolvedTabItems // resolve tabs so cold-launch deep links fire the callback
-        if let dest = tabItems.select(index),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``select(id:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func select<T: Coordinatable>(
-        id: UUID,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        _ = _resolvedTabItems // resolve tabs so cold-launch deep links fire the callback
-        if let dest = tabItems.select(id),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``appendTab(_:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func appendTab<T: Coordinatable>(
-        _ tab: Destinations,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard tab.isAvailable else { return self }
+extension TabCoordinatable {
+    /// The first tab built from `meta`. Resolves the initial tabs, so it is
+    /// valid before the first render.
+    private func firstTabIndex(_ meta: Destinations.Meta) -> Int? {
         tabItems.setup(for: self)
-        let resolved = tab.resolvedValue(for: self)
-        resolved.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-
-        let appended = tabItems.appendTab(resolved)
-        if let coordinator = appended.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
+        return tabItems.tabs.firstIndex { $0.matches(meta) }
     }
 
-    /// Deprecated. Use ``insertTab(_:at:expecting:)`` instead.
-    ///
-    /// The replacement returns the child instead of calling a closure.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func insertTab<T: Coordinatable>(
-        _ tab: Destinations,
-        at index: Int,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard tab.isAvailable else { return self }
+    /// Builds a tab destination attached to this coordinator.
+    func makeTab(_ route: Destinations) -> Destination {
         tabItems.setup(for: self)
-        let resolved = tab.resolvedValue(for: self)
-        resolved.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
+        let tab = route.resolvedValue(for: self)
+        tab.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
+        return tab
+    }
 
-        let inserted = tabItems.insertTab(resolved, at: index)
-        if let coordinator = inserted.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
+    /// Adds a tab at `index`, or at the end for `nil`. Returns `nil` when
+    /// the route is unavailable on this OS.
+    func addTab(_ route: Destinations, at index: Int?) -> Destination? {
+        guard route.isAvailable else { return nil }
+        return tabItems.insertTab(makeTab(route), at: index)
     }
 }
 
@@ -602,13 +459,9 @@ public extension TabCoordinatable {
 
 @MainActor
 public extension TabCoordinatable {
-    /// Selects the first tab whose case matches `tab` and returns its child as
-    /// `T`, or `nil` for a view route or another type. The navigation happens
-    /// either way.
-    ///
-    /// Returns `nil` and changes nothing when no tab matches. Resolves the
-    /// initial tabs first, so it works on a cold launch. See <doc:DeepLinking>.
-    func selectFirstTab<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _selectFirstTab<T: Coordinatable>(
         _ tab: Destinations.Meta,
         expecting coordinatorType: T.Type
     ) -> T? {
@@ -616,13 +469,9 @@ public extension TabCoordinatable {
         return tabItems.select(first: tab)?.coordinatable as? T
     }
 
-    /// Selects the last tab whose case matches `tab` and returns its child as
-    /// `T`, or `nil` for a view route or another type. The navigation happens
-    /// either way.
-    ///
-    /// Returns `nil` and changes nothing when no tab matches. Resolves the
-    /// initial tabs first, so it works on a cold launch.
-    func selectLastTab<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _selectLastTab<T: Coordinatable>(
         _ tab: Destinations.Meta,
         expecting coordinatorType: T.Type
     ) -> T? {
@@ -654,45 +503,23 @@ public extension TabCoordinatable {
         return tabItems.select(id)?.coordinatable as? T
     }
 
-    /// Adds a tab at the end and returns its child as `T`, or `nil` for a view
-    /// route or another type. The tab is added either way.
-    ///
-    /// Selects the tab when no tab is selected.
-    func appendTab<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _appendTab<T: Coordinatable>(
         _ tab: Destinations,
         expecting coordinatorType: T.Type
     ) -> T? {
-        guard tab.isAvailable else { return nil }
-        tabItems.setup(for: self)
-        let resolved = tab.resolvedValue(for: self)
-        resolved.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-        return tabItems.appendTab(resolved).coordinatable as? T
+        addTab(tab, at: nil)?.coordinatable as? T
     }
 
-    /// Inserts a tab at `index` and returns its child as `T`, or `nil` for a view
-    /// route or another type. The tab is added either way.
-    ///
-    /// `index` is clamped to the valid range. Selects the tab when no tab is
-    /// selected.
-    func insertTab<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _insertTab<T: Coordinatable>(
         _ tab: Destinations,
         at index: Int,
         expecting coordinatorType: T.Type
     ) -> T? {
-        guard tab.isAvailable else { return nil }
-        tabItems.setup(for: self)
-        let resolved = tab.resolvedValue(for: self)
-        resolved.coordinatable?.attach(to: self, navigationLayer: hasLayerNavigationCoordinatable, presentation: tabItems.presentedAs)
-        return tabItems.insertTab(resolved, at: index).coordinatable as? T
-    }
-}
-
-public extension TabCoordinatable {
-    /// Records the presentation style inherited from the parent.
-    ///
-    /// The framework calls this; apps don't need to.
-    func setPresentedAs(_ type: PresentationType) {
-        inheritPresentation(type)
+        addTab(tab, at: index)?.coordinatable as? T
     }
 }
 
@@ -741,7 +568,7 @@ public struct TabCoordinatableView: CoordinatableView {
         self._coordinator = coordinator
     }
 
-    private func flowCoordinatableView() -> some View {
+    private func tabView() -> some View {
         TabView(selection: _coordinator.selectedTabBinding) {
             // Metadata updates must preserve the lifetime of the tab content.
             ForEach(_coordinator._resolvedTabItems.tabs) { tab in
@@ -780,7 +607,7 @@ public struct TabCoordinatableView: CoordinatableView {
         let _ = metadataRefreshTrigger
         _coordinator.customize(
             AnyView(
-                flowCoordinatableView()
+                tabView()
             )
         )
         .applyContainerModals(

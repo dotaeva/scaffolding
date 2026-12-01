@@ -12,15 +12,15 @@ import os.log
 /// A coordinator that owns a push stack, rendered as a `NavigationStack`.
 ///
 /// Declare a ``FlowStack`` and route functions in the class body;
-/// ``Scaffoldable(injectsCoordinator:codable:)`` generates the `Destinations` enum.
+/// ``Scaffoldable(codable:)`` generates the `Destinations` enum.
 ///
 /// ```swift
 /// @MainActor @Observable @Scaffoldable
 /// final class HomeCoordinator: @MainActor FlowCoordinatable {
 ///     var stack = FlowStack<HomeCoordinator>(root: .home)
 ///
-///     func home() -> some View { HomeView() }
-///     func detail(id: Int) -> some View { DetailView(id: id) }
+///     @Route func home() -> some View { HomeView() }
+///     @Route func detail(id: Int) -> some View { DetailView(id: id) }
 /// }
 /// ```
 ///
@@ -34,10 +34,7 @@ import os.log
 /// ### Pushing and Receiving Results
 ///
 /// - ``route(to:policy:)``
-/// - ``route(to:policy:expecting:)``
 /// - ``route(to:policy:awaiting:)``
-/// - ``route(to:policy:expecting:awaiting:)``
-/// - ``routeAndWait(to:policy:)``
 ///
 /// ### Going Back
 ///
@@ -45,21 +42,16 @@ import os.log
 /// - ``pop(_:)``
 /// - ``popToRoot()``
 /// - ``popToFirst(_:)``
-/// - ``popToFirst(_:expecting:)``
 /// - ``popToLast(_:)``
-/// - ``popToLast(_:expecting:)``
 ///
 /// ### Changing the Root
 ///
 /// - ``setRoot(_:animation:)``
-/// - ``setRoot(_:animation:expecting:)``
 ///
 /// ### Presenting and Receiving Results
 ///
 /// - ``Coordinatable/present(_:as:policy:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:)``
 /// - ``Coordinatable/present(_:as:policy:awaiting:)``
-/// - ``Coordinatable/present(_:as:policy:expecting:awaiting:)``
 ///
 /// ### Closing Flows and Modals
 ///
@@ -83,26 +75,10 @@ import os.log
 /// ### Transition Animation
 ///
 /// - ``setTransitionAnimation(_:)``
-/// - ``setRootTransitionAnimation(_:)``
 ///
 /// ### Type-Erased State
 ///
 /// - ``anyStack``
-///
-/// ### Deprecated Compatibility
-///
-/// - ``popToFirst(_:_:)``
-/// - ``popToLast(_:_:)``
-/// - ``present(_:as:policy:onDismiss:)``
-/// - ``present(_:as:policy:onDismiss:_:)``
-/// - ``present(_:as:policy:onDismiss:expecting:)``
-/// - ``presentAndWait(_:as:policy:)``
-/// - ``replaceLast(with:)``
-/// - ``replaceLast(with:onDismiss:)``
-/// - ``route(to:policy:onDismiss:)``
-/// - ``route(to:policy:onDismiss:_:)``
-/// - ``route(to:policy:onDismiss:expecting:)``
-/// - ``setRoot(_:animation:_:)``
 @MainActor
 public protocol FlowCoordinatable: Coordinatable where ViewType == FlowCoordinatableView {
     /// The flow's navigation state.
@@ -112,9 +88,6 @@ public protocol FlowCoordinatable: Coordinatable where ViewType == FlowCoordinat
 
     /// The stack as a read-only ``AnyFlowStack``.
     var anyStack: any AnyFlowStack { get }
-
-    /// Framework plumbing: the stack, without resolving its initial destinations.
-    var _uninitializedStack: any AnyFlowStack { get }
 }
 
 @MainActor
@@ -122,8 +95,6 @@ public extension FlowCoordinatable {
     var _dataId: ObjectIdentifier {
         stack.id
     }
-
-    var _uninitializedStack: any AnyFlowStack { stack }
 
     var anyStack: any AnyFlowStack {
         stack.setup(for: self)
@@ -147,29 +118,13 @@ public extension FlowCoordinatable {
         stack.hasLayerNavigationCoordinator
     }
 
-    func setHasLayerNavigationCoordinatable(_ value: Bool) {
-        updateNavigationContext(navigationLayer: value, presentation: inheritedPresentation)
-    }
-
-    func setParent(_ parent: any Coordinatable) {
-        stack.setParent(parent)
-    }
-
-    /// Sets the default animation for this coordinator's navigation changes.
-    /// Pass `nil` to disable it.
-    ///
-    /// Same as ``setTransitionAnimation(_:)``.
-    func setRootTransitionAnimation(_ animation: Animation?) {
-        setTransitionAnimation(animation)
-    }
-
     /// Sets the default animation for this coordinator's navigation changes.
     /// Pass `nil` to disable it.
     ///
     /// Covers root changes, pushes, pops, and modal changes. Override it for a
     /// chain with ``withNavigationTransaction(animation:_:)``.
     func setTransitionAnimation(_ animation: Animation?) {
-        stack.setAnimation(animation: animation)
+        stack.animation = animation
     }
 }
 
@@ -274,14 +229,10 @@ private extension FlowCoordinatable {
 
                     flattenRecursively(flowCoordinator._resolvedStack.destinations)
                 }
-            } else if let tabCoordinator = coordinatable as? any TabCoordinatable {
-                if let selectedTabId = tabCoordinator._resolvedTabItems.selectedTab,
-                   let selectedTab = tabCoordinator._resolvedTabItems.tabs.first(where: { $0.id == selectedTabId }) {
-                    traverseRoots(selectedTab.coordinatable)
-                }
-            } else if let rootCoordinator = coordinatable as? any RootCoordinatable,
-                      let rootDestination = rootCoordinator._resolvedRoot.root {
-                traverseRoots(rootDestination.coordinatable)
+            } else {
+                // A root or tab coordinator passes the stack on to its
+                // root or selected tab.
+                traverseRoots(coordinatable._resolvedStorage?.forwardedDestination?.coordinatable)
             }
         }
 
@@ -302,10 +253,9 @@ private extension FlowCoordinatable {
         /// SwiftUI writes a shorter path whenever the user navigates back —
         /// the back button, the back swipe, a long-press "pop to root".
         /// Those destinations are just as gone as after a programmatic
-        /// `pop()`, so they owe their `onDismiss` and any suspended
-        /// `routeAndWait` continuation a resolution. Collected while the
-        /// arrays are rebuilt and resolved once at the end, so callbacks
-        /// observe a settled hierarchy rather than a half-reconstructed one.
+        /// `pop()`, so they owe any suspended awaiting caller a
+        /// resolution. Collected while the arrays are rebuilt and resolved
+        /// once at the end, so callers observe a settled hierarchy rather than a half-reconstructed one.
         var dropped: [Destination] = []
 
         func collectDropped(_ destination: Destination) {
@@ -370,14 +320,8 @@ private extension FlowCoordinatable {
                         flowCoordinator._resolvedStack.destinations = []
                     }
                 }
-            } else if let tabCoordinator = coordinatable as? any TabCoordinatable {
-                if let selectedTabId = tabCoordinator._resolvedTabItems.selectedTab,
-                   let selectedTab = tabCoordinator._resolvedTabItems.tabs.first(where: { $0.id == selectedTabId }) {
-                    traverseAndReconstructRoots(selectedTab.coordinatable)
-                }
-            } else if let rootCoordinator = coordinatable as? any RootCoordinatable,
-                      let rootDestination = rootCoordinator._resolvedRoot.root {
-                traverseAndReconstructRoots(rootDestination.coordinatable)
+            } else {
+                traverseAndReconstructRoots(coordinatable._resolvedStorage?.forwardedDestination?.coordinatable)
             }
         }
 
@@ -403,14 +347,10 @@ private extension FlowCoordinatable {
 
         if let flowCoordinator = coordinatable as? any FlowCoordinatable {
             action(flowCoordinator)
-        } else if let tabCoordinator = coordinatable as? any TabCoordinatable {
-            if let selectedTabId = tabCoordinator._resolvedTabItems.selectedTab,
-               let selectedTab = tabCoordinator._resolvedTabItems.tabs.first(where: { $0.id == selectedTabId }) {
-                traverseCoordinatable(selectedTab.coordinatable, action: action)
-            }
-        } else if let rootCoordinator = coordinatable as? any RootCoordinatable,
-                  let rootDestination = rootCoordinator._resolvedRoot.root {
-            traverseCoordinatable(rootDestination.coordinatable, action: action)
+        } else {
+            // A root or tab coordinator passes the stack on to its root or
+            // selected tab; a split column starts a stack of its own.
+            traverseCoordinatable(coordinatable._resolvedStorage?.forwardedDestination?.coordinatable, action: action)
         }
     }
 }
@@ -426,12 +366,12 @@ public extension FlowCoordinatable {
     ///   - destination: The new root.
     ///   - animation: An animation for this change, or `nil` for the default.
     /// - Returns: `self`, for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func setRoot(_ destination: Destinations, animation: Animation? = nil) -> Self {
-        guard destination.isAvailable else { return self }
-        stack.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-        stack.setRoot(root: dest, animation: animation)
+        _ = performSetRoot(destination, animation: animation)
         return self
     }
 
@@ -445,28 +385,16 @@ public extension FlowCoordinatable {
     ///   - policy: ``RoutePolicy/distinct`` skips the push when the same case is
     ///     already on top. Defaults to ``RoutePolicy/always``.
     /// - Returns: `self`, for chaining.
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func route(
         to destination: Destinations,
         policy: RoutePolicy = .always
     ) -> Self {
         guard !policySkips(destination, policy: policy, as: .push) else { return self }
-        performRoute(to: destination, as: .push, onDismiss: { })
-        return self
-    }
-
-    /// Deprecated. Use ``route(to:policy:awaiting:)`` instead.
-    ///
-    /// Await it with `awaiting: Void.self` and run the dismissal code after it.
-    @available(*, deprecated, message: "Will be removed in a future update. Use await route with awaiting: instead; pass Void.self to wait without a result.")
-    @discardableResult
-    func route(
-        to destination: Destinations,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void
-    ) -> Self {
-        guard !policySkips(destination, policy: policy, as: .push) else { return self }
-        performRoute(to: destination, as: .push, onDismiss: onDismiss)
+        performRoute(to: destination, as: .push)
         return self
     }
 
@@ -501,6 +429,7 @@ public extension FlowCoordinatable {
     ///
     /// - Parameter destination: The case to return to.
     /// - Returns: `self`, for chaining.
+    @_disfavoredOverload
     @discardableResult
     func popToFirst(_ destination: Destinations.Meta) -> Self {
         stack.setup(for: self)
@@ -515,6 +444,7 @@ public extension FlowCoordinatable {
     ///
     /// - Parameter destination: The case to return to.
     /// - Returns: `self`, for chaining.
+    @_disfavoredOverload
     @discardableResult
     func popToLast(_ destination: Destinations.Meta) -> Self {
         stack.setup(for: self)
@@ -526,10 +456,7 @@ public extension FlowCoordinatable {
     ///
     /// The root is not checked. Associated values are ignored.
     func isInStack(_ destination: Destinations.Meta) -> Bool {
-        _resolvedStack.destinations.contains { dest in
-            guard let destMeta = dest.meta as? Self.Destinations.Meta else { return false }
-            return destMeta == destination
-        }
+        _resolvedStack.destinations.contains { $0.matches(destination) }
     }
 
     /// The number of screens pushed above the root.
@@ -553,10 +480,7 @@ public extension FlowCoordinatable {
     ///
     /// The root is not counted. Associated values are ignored.
     func count(of destination: Destinations.Meta) -> Int {
-        _resolvedStack.destinations.count { dest in
-            guard let destMeta = dest.meta as? Self.Destinations.Meta else { return false }
-            return destMeta == destination
-        }
+        _resolvedStack.destinations.count { $0.matches(destination) }
     }
 
     /// Removes up to `count` entries from the top of the stack.
@@ -571,137 +495,24 @@ public extension FlowCoordinatable {
         stack.pop(count: count)
         return self
     }
-
-    /// Deprecated. Use ``pop()`` and then ``route(to:policy:)`` instead.
-    ///
-    /// Pop only when `depth > 0` and no modal is queued; use
-    /// ``setRoot(_:animation:)`` for a new flow root. See
-    /// <doc:Flows#Replace-the-root-or-the-top-screen>.
-    @available(*, deprecated, message: "Will be removed in a future update. Use pop() followed by route(to:), or setRoot(_:) to replace the whole flow.")
-    @discardableResult
-    func replaceLast(
-        with destination: Destinations
-    ) -> Self {
-        guard destination.isAvailable else { return self }
-        stack.setup(for: self)
-        guard let index = stack.destinations.lastIndex(where: { $0.pushType == .push }) else {
-            return route(to: destination)
-        }
-
-        let dest = makePushDestination(for: destination, onDismiss: { })
-        let replaced = stack.destinations[index]
-        withScaffoldingAnimation(stack.animation) { stack.destinations[index] = dest }
-        replaced.resolveDismissal()
-        return self
-    }
-
-    /// Deprecated. Use ``pop()`` and then ``route(to:policy:)`` instead.
-    ///
-    /// Pop only when `depth > 0` and no modal is queued; use
-    /// ``setRoot(_:animation:)`` for a new flow root. See
-    /// <doc:Flows#Replace-the-root-or-the-top-screen>.
-    @available(*, deprecated, message: "Will be removed in a future update. Use pop() followed by route(to:), or setRoot(_:) to replace the whole flow.")
-    @discardableResult
-    func replaceLast(
-        with destination: Destinations,
-        onDismiss: @escaping @MainActor () -> Void
-    ) -> Self {
-        guard destination.isAvailable else { return self }
-        stack.setup(for: self)
-        guard let index = stack.destinations.lastIndex(where: { $0.pushType == .push }) else {
-            return route(to: destination, onDismiss: onDismiss)
-        }
-
-        let dest = makePushDestination(for: destination, onDismiss: onDismiss)
-        let replaced = stack.destinations[index]
-        withScaffoldingAnimation(stack.animation) { stack.destinations[index] = dest }
-        replaced.resolveDismissal()
-        return self
-    }
-}
-
-@MainActor
-public extension FlowCoordinatable {
-    /// Deprecated. Use ``route(to:policy:expecting:)`` instead.
-    ///
-    /// To also wait for dismissal, use ``route(to:policy:expecting:awaiting:)``.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use expecting: for child access; combine it with awaiting: for dismissal/results.")
-    func route<T: Coordinatable>(
-        to destination: Destinations,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void = { },
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard !policySkips(destination, policy: policy, as: .push) else { return self }
-        let dest = performRoute(to: destination, as: .push, onDismiss: onDismiss)
-        if let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``setRoot(_:animation:expecting:)`` instead.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func setRoot<T: Coordinatable>(
-        _ destination: Destinations,
-        animation: Animation? = nil,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard destination.isAvailable else { return self }
-        stack.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-        stack.setRoot(root: dest, animation: animation)
-        if let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``popToFirst(_:expecting:)`` instead.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func popToFirst<T: Coordinatable>(
-        _ destination: Destinations.Meta,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        stack.setup(for: self)
-        if let dest = stack.popToFirst(destination),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``popToLast(_:expecting:)`` instead.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use the expecting: overload to access the child coordinator.")
-    func popToLast<T: Coordinatable>(
-        _ destination: Destinations.Meta,
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        stack.setup(for: self)
-        if let dest = stack.popToLast(destination),
-           let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
 }
 
 @MainActor
 extension FlowCoordinatable {
-    func makePushDestination(
-        for destination: Destinations,
-        onDismiss: @escaping @MainActor () -> Void
-    ) -> Destination {
+    /// Replaces the root and clears the stack. Returns `nil` when the route
+    /// is unavailable on this OS, leaving the flow as it was.
+    func performSetRoot(_ destination: Destinations, animation: Animation?) -> Destination? {
+        guard destination.isAvailable else { return nil }
+        stack.setup(for: self)
+        return stack.setRoot(root: destination.resolvedValue(for: self), animation: animation)
+    }
+
+    func makePushDestination(for destination: Destinations) -> Destination {
         stack.setup(for: self)
         var dest = destination.resolvedValue(for: self)
 
-        dest.setOnDismiss(onDismiss)
-        dest.setPushType(.push)
-        dest.setRouteType(.push)
+        dest.pushType = .push
+        dest.routeType = .push
         _warnIfSplitInsideNavigationStack(dest.coordinatable)
         dest.coordinatable?.attach(to: self, navigationLayer: true, presentation: .push)
 
@@ -711,21 +522,12 @@ extension FlowCoordinatable {
     @discardableResult
     func performRoute(
         to destination: Destinations,
-        as pushType: PresentationType,
-        configuration: LegacySheetConfiguration? = nil,
-        onDismiss: @escaping @MainActor () -> Void
+        as pushType: PresentationType
     ) -> Destination {
         if pushType != .push {
-            let type = ModalPresentationType(
-                kind: pushType == .sheet ? .sheet : .fullScreenCover,
-                configuration: configuration
-            )
-            return performPresent(destination, as: type, onDismiss: onDismiss)
+            return performPresent(destination, as: pushType == .sheet ? .sheet : .fullScreenCover)
         }
-        let dest = makePushDestination(
-            for: destination,
-            onDismiss: onDismiss
-        )
+        let dest = makePushDestination(for: destination)
 
         stack.push(destination: dest)
 
@@ -751,62 +553,31 @@ extension FlowCoordinatable {
 
 @MainActor
 public extension FlowCoordinatable {
-    /// Pushes a destination and returns the child as `T`, or `nil` for a view
-    /// route or another type. The navigation happens either way.
-    ///
-    /// A ``RoutePolicy/distinct`` skip also returns `nil`, without pushing.
-    ///
-    /// ```swift
-    /// route(to: .settings, expecting: SettingsCoordinator.self)?.route(to: .account)
-    /// ```
-    ///
-    /// - Returns: The pushed child, or `nil`.
-    func route<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _route<T: Coordinatable>(
         to destination: Destinations,
         policy: RoutePolicy = .always,
         expecting coordinatorType: T.Type
     ) -> T? {
         guard !policySkips(destination, policy: policy, as: .push) else { return nil }
-        let dest = performRoute(to: destination, as: .push, onDismiss: { })
+        let dest = performRoute(to: destination, as: .push)
         return dest.coordinatable as? T
     }
 
-    /// Deprecated. Use ``route(to:policy:expecting:awaiting:)`` instead.
-    ///
-    /// Run the dismissal code after awaiting the returned `result()`.
-    @available(*, deprecated, message: "Will be removed in a future update. Use expecting: with awaiting: to get the child immediately and await its result.")
-    func route<T: Coordinatable>(
-        to destination: Destinations,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void,
-        expecting coordinatorType: T.Type
-    ) -> T? {
-        guard !policySkips(destination, policy: policy, as: .push) else { return nil }
-        let dest = performRoute(to: destination, as: .push, onDismiss: onDismiss)
-        return dest.coordinatable as? T
-    }
-
-    /// Replaces the flow's root and returns the child as `T`, or `nil` for a
-    /// view route or another type. The navigation happens either way.
-    ///
-    /// Removes every pushed and presented entry, like ``setRoot(_:animation:)``.
-    func setRoot<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _setRoot<T: Coordinatable>(
         _ destination: Destinations,
         animation: Animation? = nil,
         expecting coordinatorType: T.Type
     ) -> T? {
-        guard destination.isAvailable else { return nil }
-        stack.setup(for: self)
-        let dest = destination.resolvedValue(for: self)
-        stack.setRoot(root: dest, animation: animation)
-        return dest.coordinatable as? T
+        performSetRoot(destination, animation: animation)?.coordinatable as? T
     }
 
-    /// Returns to the first entry matching a case and returns its child as `T`.
-    ///
-    /// Returns `nil` for a view route or another type. With no match, nothing
-    /// is removed and the result is `nil`.
-    func popToFirst<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _popToFirst<T: Coordinatable>(
         _ destination: Destinations.Meta,
         expecting coordinatorType: T.Type
     ) -> T? {
@@ -814,11 +585,9 @@ public extension FlowCoordinatable {
         return stack.popToFirst(destination)?.coordinatable as? T
     }
 
-    /// Returns to the last entry matching a case and returns its child as `T`.
-    ///
-    /// Returns `nil` for a view route or another type. With no match, nothing
-    /// is removed and the result is `nil`.
-    func popToLast<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _popToLast<T: Coordinatable>(
         _ destination: Destinations.Meta,
         expecting coordinatorType: T.Type
     ) -> T? {
@@ -831,33 +600,9 @@ public extension FlowCoordinatable {
 
 @MainActor
 public extension FlowCoordinatable {
-    /// Pushes a destination and returns its child and a result waiter without
-    /// suspending.
-    ///
-    /// Configure the child, then await `result()`:
-    ///
-    /// ```swift
-    /// let (picker, result) = route(
-    ///     to: .picker, expecting: PickerCoordinator.self, awaiting: Item.self
-    /// )
-    /// picker?.route(to: .favorites)
-    /// let item = await result()
-    /// ```
-    ///
-    /// Called from a cancelled task, it pushes nothing and returns `nil` for both.
-    ///
-    /// - Parameters:
-    ///   - destination: The destination to push.
-    ///   - policy: A ``RoutePolicy/distinct`` skip returns a `nil` child and a
-    ///     `result()` that returns `nil` immediately.
-    ///   - coordinatorType: The expected child type.
-    ///   - resultType: The expected result type. Use `Void.self` to wait only.
-    /// - Returns: The child, or `nil` for a view route or another type, and a
-    ///   `result()` closure. `result()` returns the dismissal value, or `nil`
-    ///   for dismissal without one, a type mismatch, or cancellation of the
-    ///   waiting task, which leaves the screen in place. It keeps returning the
-    ///   same value after dismissal.
-    func route<T: Coordinatable, Result>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _route<T: Coordinatable, Result>(
         to destination: Destinations,
         policy: RoutePolicy = .always,
         expecting coordinatorType: T.Type,
@@ -867,7 +612,7 @@ public extension FlowCoordinatable {
               !policySkips(destination, policy: policy, as: .push) else {
             return (nil, { nil })
         }
-        let dest = performRoute(to: destination, as: .push, onDismiss: { })
+        let dest = performRoute(to: destination, as: .push)
         return (dest.coordinatable as? T, dest.resolution.resultWaiter(for: resultType))
     }
 
@@ -894,39 +639,9 @@ public extension FlowCoordinatable {
     ) async -> Result? {
         guard !Task.isCancelled else { return nil }
         guard !policySkips(destination, policy: policy, as: .push) else { return nil }
-        let dest = performRoute(to: destination, as: .push, onDismiss: { })
+        let dest = performRoute(to: destination, as: .push)
         await dest.resolution.awaitResolution()
         return Task.isCancelled ? nil : dest.resolution.result as? Result
-    }
-
-    /// Pushes a destination and suspends until it leaves the stack.
-    ///
-    /// Resumes once, however the screen leaves: a pop, a back swipe, a root
-    /// swap, or the flow's dismissal. Cancelling the task also resumes it and
-    /// leaves the screen in place. For a result, use ``route(to:policy:awaiting:)``.
-    ///
-    /// ```swift
-    /// await routeAndWait(to: .help)
-    /// ```
-    ///
-    /// - Parameters:
-    ///   - destination: The destination to push.
-    ///   - policy: A ``RoutePolicy/distinct`` skip returns immediately.
-    func routeAndWait(
-        to destination: Destinations,
-        policy: RoutePolicy = .always
-    ) async {
-        guard !Task.isCancelled else { return }
-        guard !policySkips(destination, policy: policy, as: .push) else { return }
-        let dest = performRoute(to: destination, as: .push, onDismiss: { })
-        await dest.resolution.awaitResolution()
-    }
-}
-
-@MainActor
-extension FlowCoordinatable {
-    func setPresentedAs(_ type: PresentationType) {
-        inheritPresentation(type)
     }
 }
 
@@ -1009,10 +724,16 @@ public struct FlowCoordinatableView: CoordinatableView {
         // Reset the stack identity when the root changes so that SwiftUI
         // drops any stale internal navigation state (e.g. lingering
         // navigation bar from a previous root's deep push hierarchy). The
-        // reset also re-arms the deferred path activation below.
+        // reset also re-arms the deferred path activation in
+        // `FlowNavigationStackView`.
         .id(_coordinator._resolvedStack.root?.id)
-        .applySheets(from: _coordinator, modalContent: wrappedView)
-        .applyFullScreenCovers(from: _coordinator, modalContent: wrappedView)
+        // The stack's host shows the front request of every flow sharing it.
+        .applyContainerModals(
+            destinations: _coordinator.orderedModalDestinations(),
+            onDismissSheet: { _coordinator.removeModalDestination(withId: $0, type: .sheet) },
+            onDismissFullScreenCover: { _coordinator.removeModalDestination(withId: $0, type: .fullScreenCover) },
+            modalContent: wrappedView
+        )
     }
 
     public var body: some View {

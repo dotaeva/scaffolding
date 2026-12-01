@@ -33,7 +33,7 @@ public final class NavigationStateNode: Codable {
     /// The captured state of the root destination's child coordinator.
     var rootChild: NavigationStateNode?
     /// Pushed and presented destinations (flow), or presented modals
-    /// (root and tab coordinators).
+    /// (root, tab, and split coordinators).
     var entries: [Entry] = []
     /// The encoded routes of the current tabs (tab coordinators).
     var tabRoutes: [Data]?
@@ -57,6 +57,10 @@ public final class NavigationStateNode: Codable {
     var splitVisibility: String?
     var hasContentColumn: Bool?
     var preferredCompactColumn: String?
+
+    /// The library's snapshot format. Snapshots written before versioning
+    /// carry none and read as `0`.
+    static let currentSchemaVersion = 1
 
     var schemaVersion: Int?
     var applicationVersion: Int?
@@ -85,7 +89,9 @@ public enum NavigationStateError: Error, CustomStringConvertible {
 
 /// How a restore treats the navigation already on the coordinator.
 public enum NavigationRestorationMode: Sendable {
-    /// Adds the captured pushes and modals above the existing ones.
+    /// Adds the captured pushes and modals above the existing ones. A flow
+    /// whose saved root differs from its current root is reset to the saved
+    /// root first.
     case replay
     /// Removes existing pushes and modals first. Use it for seeded stacks and
     /// repeated restores.
@@ -96,10 +102,8 @@ public enum NavigationRestorationMode: Sendable {
 
 @MainActor
 public extension Coordinatable {
-    /// Captures the navigation of this coordinator and every child already
-    /// created as opaque `Data`.
-    ///
-    /// Same as ``captureNavigationState(version:)`` with version `0`.
+    /// Captures the navigation of this coordinator and every child as opaque
+    /// `Data`.
     ///
     /// ```swift
     /// let data = try appCoordinator.captureNavigationState()
@@ -110,25 +114,15 @@ public extension Coordinatable {
     ///
     /// The coordinator needs `@Scaffoldable(codable: true)`. Children without
     /// it are saved without their internal state and restore at their initial
-    /// state. See <doc:StateRestoration>.
-    ///
-    /// - Throws: ``NavigationStateError/unsupported(coordinator:)`` when this
-    ///   coordinator is not `Codable`, or the first route-encoding error.
-    func captureNavigationState() throws -> Data {
-        try captureNavigationState(version: 0)
-    }
-
-    /// Captures navigation as opaque `Data`, tagged with your snapshot version.
-    ///
-    /// Advance `version` when route payloads change, and upgrade older
+    /// state. Advance `version` when route payloads change, and upgrade older
     /// snapshots in the `migrate` hook of
-    /// ``restoreNavigationStateWithReport(from:mode:migrate:)``. Children that
-    /// are not `Codable` restore at their initial state.
+    /// ``restoreNavigationStateWithReport(from:mode:migrate:)``. See
+    /// <doc:StateRestoration>.
     ///
-    /// - Parameter version: Your application's snapshot version.
+    /// - Parameter version: Your application's snapshot version. Defaults to `0`.
     /// - Throws: ``NavigationStateError/unsupported(coordinator:)`` when this
     ///   coordinator is not `Codable`, or the first route-encoding error.
-    func captureNavigationState(version: Int) throws -> Data {
+    func captureNavigationState(version: Int = 0) throws -> Data {
         let operation = NavigationStateOperation()
         let result = try captureState(version: version, operation: operation)
         if let error = operation.encodingError { throw error }
@@ -155,24 +149,11 @@ public extension Coordinatable {
                 guard let node = _captureNavigationStateNode() else {
                     throw NavigationStateError.unsupported(coordinator: String(describing: type(of: self)))
                 }
-                node.schemaVersion = 1
+                node.schemaVersion = NavigationStateNode.currentSchemaVersion
                 node.applicationVersion = version
                 return NavigationStateCapture(data: try JSONEncoder().encode(node), report: operation.report)
             }
         }
-    }
-
-    /// Restores a snapshot in ``NavigationRestorationMode/replay`` mode.
-    ///
-    /// Captured pushes and modals are added above the current state, so call
-    /// it on a fresh coordinator. For seeded stacks or repeated restores, use
-    /// ``restoreNavigationState(from:mode:)`` with `.replace`. Routes that no
-    /// longer decode are skipped with their children.
-    ///
-    /// - Throws: A decoding error when `data` is not a snapshot, or
-    ///   ``NavigationStateError/unsupportedVersion(_:)`` for a newer library schema.
-    func restoreNavigationState(from data: Data) throws {
-        try restoreNavigationState(from: data, mode: .replay)
     }
 
     /// Restores a snapshot using the given mode.
@@ -184,7 +165,7 @@ public extension Coordinatable {
     /// - Parameters:
     ///   - data: A snapshot from a capture method.
     ///   - mode: `.replace` clears existing pushes and modals first;
-    ///     `.replay` keeps them.
+    ///     `.replay` keeps them unless a flow's root has to change.
     /// - Throws: A decoding error when `data` is not a snapshot, or
     ///   ``NavigationStateError/unsupportedVersion(_:)`` for a newer library schema.
     func restoreNavigationState(from data: Data, mode: NavigationRestorationMode) throws {
@@ -219,8 +200,9 @@ public extension Coordinatable {
         let header = try JSONDecoder().decode(NavigationStateHeader.self, from: data)
         let migrated = try migrate?(data, header.applicationVersion ?? 0) ?? data
         let node = try JSONDecoder().decode(NavigationStateNode.self, from: migrated)
-        guard (node.schemaVersion ?? 0) <= 1, (node.schemaVersion ?? 0) >= 0 else {
-            throw NavigationStateError.unsupportedVersion(node.schemaVersion ?? 0)
+        let schemaVersion = node.schemaVersion ?? 0
+        guard (0...NavigationStateNode.currentSchemaVersion).contains(schemaVersion) else {
+            throw NavigationStateError.unsupportedVersion(schemaVersion)
         }
         let operation = NavigationStateOperation()
         NavigationStateContext.$path.withValue([]) {
@@ -275,7 +257,7 @@ public extension FlowCoordinatable where Destinations: Codable {
         for (index, entry) in node.entries.enumerated() {
             let location = "entries[\(index)]"
             guard let route = decodeStateRoute(entry.route, owner: self, at: location) else { continue }
-            let destination = performRoute(to: route, as: entry.presentation.presentationType, onDismiss: {})
+            let destination = performRoute(to: route, as: entry.presentation.presentationType)
             didRestoreStateRoute()
             restoreStateChild(entry.child, into: destination, at: location)
         }
@@ -481,7 +463,7 @@ private func _decodeSplitVisibility(_ value: String) -> NavigationSplitViewVisib
 /// never captured. Replay deliberately keeps that existing state.
 @MainActor
 private func needsInitialState(_ destination: Destination?, savedChild: NavigationStateNode?) -> Bool {
-    NavigationStateContext.mode == .replace && savedChild == nil && destination?.hasCoordinatable == true
+    NavigationStateContext.mode == .replace && savedChild == nil && destination?.coordinatable != nil
 }
 
 extension NavigationStateNode.Presentation {

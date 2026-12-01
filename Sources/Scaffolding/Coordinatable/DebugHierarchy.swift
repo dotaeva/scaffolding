@@ -26,9 +26,8 @@ public extension Coordinatable {
     ///       root .profile
     /// ```
     ///
-    /// Like ``hierarchySnapshot()``, it creates nothing; a child that does not
-    /// exist yet prints as `(not yet created)`. For structured assertions, use
-    /// ``hierarchySnapshot()``.
+    /// Like ``hierarchySnapshot()``, it creates nothing. For structured
+    /// assertions, use ``hierarchySnapshot()``.
     func debugHierarchy() -> String {
         var lines = ["\(String(describing: type(of: self))) [\(_kindLabel)]"]
         _appendNodes(hierarchySnapshot(), to: &lines, indent: "  ")
@@ -45,13 +44,8 @@ private func _appendNodes(
     for node in nodes {
         let label = "\(node.role.debugLabel) \(node.metaDescription)"
 
-        guard node.hasCoordinator else {
-            lines.append("\(indent)\(label)")
-            continue
-        }
-
         guard let child = node.coordinator else {
-            lines.append("\(indent)\(label) → (not yet created)")
+            lines.append("\(indent)\(label)")
             continue
         }
 

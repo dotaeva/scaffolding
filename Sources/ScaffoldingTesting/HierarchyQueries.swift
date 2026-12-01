@@ -33,8 +33,8 @@ public extension Coordinatable {
     /// await picking.value
     /// ```
     ///
-    /// This is for tests and debug tooling. Production code should stay with
-    /// the `expecting:` overloads, which return the child when the route lands.
+    /// This is for tests and debug tooling. Production code should navigate
+    /// through typed routes, whose calls return the child when the route lands.
     func descendant<T: Coordinatable>(ofType type: T.Type = T.self) -> T? {
         descendants(ofType: type).first
     }
@@ -72,7 +72,7 @@ public extension Coordinatable {
     ///   - coordinatorType: The coordinator that owns the destination.
     ///   - meta: The destination case to look for.
     ///   - role: The role it must have — `.root`, `.push`, `.sheet`,
-    ///     `.fullScreenCover`, or `.tab(index:isSelected:)`.
+    ///     `.fullScreenCover`, `.tab(index:isSelected:)`, or `.column(_:)`.
     func hierarchyContains<C: Coordinatable>(
         _ coordinatorType: C.Type,
         _ meta: C.Destinations.Meta,

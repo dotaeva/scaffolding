@@ -16,18 +16,16 @@ import os.log
 /// restoration API below. Generic helpers constrained to `C: Coordinatable`
 /// can use it too.
 ///
-/// Add `expecting:` to `present` to get the child immediately, `awaiting:` to
-/// wait for its result, or both to configure the child before waiting. See
-/// <doc:ModalsAndResults> and <doc:Essentials>.
+/// Presenting a typed route returns its child coordinator. Add
+/// `awaiting:` to wait for a result. See <doc:ModalsAndResults> and
+/// <doc:Essentials>.
 ///
 /// ## Topics
 ///
 /// ### Presenting and Receiving Results
 ///
 /// - ``present(_:as:policy:)``
-/// - ``present(_:as:policy:expecting:)``
 /// - ``present(_:as:policy:awaiting:)``
-/// - ``present(_:as:policy:expecting:awaiting:)``
 ///
 /// ### Closing Flows and Modals
 ///
@@ -56,12 +54,10 @@ import os.log
 ///
 /// ### Capturing and Restoring Navigation
 ///
-/// - ``captureNavigationState()``
 /// - ``captureNavigationState(version:)``
 /// - ``captureNavigationStateWithReport(version:)``
 /// - ``restoreNavigationState(from:mode:)``
 /// - ``restoreNavigationStateWithReport(from:mode:migrate:)``
-/// - ``restoreNavigationState(from:)``
 ///
 /// ### Coordinator Types
 ///
@@ -72,12 +68,9 @@ import os.log
 /// ### Framework Integration
 ///
 /// - ``hasLayerNavigationCoordinatable``
-/// - ``setHasLayerNavigationCoordinatable(_:)``
-/// - ``setParent(_:)``
-/// - ``resolveMeta(_:)``
 @MainActor
 public protocol Coordinatable: AnyObject, Identifiable {
-    /// The route enum that ``Scaffoldable(injectsCoordinator:codable:)``
+    /// The route enum that ``Scaffoldable(codable:)``
     /// generates from the class body's route functions.
     associatedtype Destinations: Destinationable where Destinations.Owner == Self
     /// The view that renders this coordinator.
@@ -86,7 +79,6 @@ public protocol Coordinatable: AnyObject, Identifiable {
     associatedtype CustomizeContentView: View
 
     var _dataId: ObjectIdentifier { get }
-    nonisolated var _injectsCoordinator: Bool { get }
     /// The coordinator that hosts this one, or `nil` at the top level.
     var parent: (any Coordinatable)? { get }
     /// Whether this coordinator renders inside a `NavigationStack` owned by an
@@ -99,11 +91,6 @@ public protocol Coordinatable: AnyObject, Identifiable {
     /// Mount the top-level coordinator's `view` once, in your scene. Don't wrap
     /// it or any route in a navigation container. See <doc:Essentials>.
     var view: ViewType { get }
-    /// Updates ``hasLayerNavigationCoordinatable``. Framework use only.
-    func setHasLayerNavigationCoordinatable(_ value: Bool)
-    /// Attaches this coordinator to its host. Framework use only; navigation
-    /// methods attach children for you.
-    func setParent(_ value: any Coordinatable)
 
     /// Whether this coordinator owns a modal request, visible or queued.
     var isPresentingModal: Bool { get }
@@ -123,20 +110,9 @@ public protocol Coordinatable: AnyObject, Identifiable {
     ///     has one for the same case, visible or queued. Associated values are
     ///     ignored.
     /// - Returns: `self`, for chaining.
+    @_disfavoredOverload
     @discardableResult
     func present(_ destination: Destinations, as type: ModalPresentationType, policy: RoutePolicy) -> Self
-
-    /// Presents a destination and returns the child as `T`, or `nil` for a view
-    /// route or another type. The navigation happens either way.
-    ///
-    /// ```swift
-    /// present(.settings, expecting: SettingsCoordinator.self)?.route(to: .account)
-    /// ```
-    ///
-    /// A skipped request — `.distinct` or an unavailable route — presents
-    /// nothing and returns `nil`. To also wait for a result, use
-    /// ``present(_:as:policy:expecting:awaiting:)``.
-    func present<T: Coordinatable>(_ destination: Destinations, as type: ModalPresentationType, policy: RoutePolicy, expecting coordinatorType: T.Type) -> T?
 
     /// Presents a destination and suspends until it leaves, returning its result.
     ///
@@ -155,40 +131,17 @@ public protocol Coordinatable: AnyObject, Identifiable {
     /// task that is already cancelled presents nothing.
     func present<Result>(_ destination: Destinations, as type: ModalPresentationType, policy: RoutePolicy, awaiting resultType: Result.Type) async -> Result?
 
-    /// Presents a destination and immediately returns its child and a closure
-    /// that awaits its result.
-    ///
-    /// ```swift
-    /// let (picker, result) = present(
-    ///     .picker, expecting: PickerCoordinator.self, awaiting: Item.self
-    /// )
-    /// picker?.route(to: .favorites)
-    /// let item = await result()
-    /// ```
-    ///
-    /// The call doesn't suspend; only `result()` does.
-    ///
-    /// - `coordinator` is `nil` for a view route or another type; `result()`
-    ///   still works.
-    /// - A skipped request, or a call from a cancelled task, presents nothing
-    ///   and returns a `nil` coordinator and a `result()` that returns `nil`.
-    /// - `result()` observes this destination even after it closes; calling it
-    ///   again returns the same value.
-    /// - Cancelling a task running `result()` releases only that wait.
-    func present<T: Coordinatable, Result>(_ destination: Destinations, as type: ModalPresentationType, policy: RoutePolicy, expecting coordinatorType: T.Type, awaiting resultType: Result.Type) -> (coordinator: T?, result: @MainActor () async -> Result?)
-
     /// Wraps everything this coordinator renders.
     ///
     /// Implement it in an extension to apply shared chrome — tint, toolbars,
-    /// overlays, presentation modifiers — to the coordinator's container. In
-    /// the class body, mark it ``ScaffoldingIgnored()`` so the macro doesn't
-    /// treat it as a route. Never add a navigation container here.
+    /// overlays, presentation modifiers — to the coordinator's container. It is
+    /// never a route; do not mark it ``Route()``. Never add a navigation container here.
     ///
     /// - Parameter view: The coordinator's rendered content.
     /// - Returns: The wrapped content.
     func customize(_ view: AnyView) -> CustomizeContentView
 
-    /// Framework hook behind ``captureNavigationState()``. Don't implement or
+    /// Framework hook behind ``captureNavigationState(version:)``. Don't implement or
     /// call it.
     func _captureNavigationStateNode() -> NavigationStateNode?
 
@@ -199,11 +152,6 @@ public protocol Coordinatable: AnyObject, Identifiable {
 
 @MainActor
 public extension Coordinatable {
-    /// Whether managed views receive this coordinator through `@Environment`.
-    ///
-    /// `@Scaffoldable(injectsCoordinator: false)` makes it `false`.
-    nonisolated var _injectsCoordinator: Bool { true }
-
     /// Returns the content unchanged.
     ///
     /// Implement `customize(_:)` in an extension to wrap everything this
@@ -227,55 +175,24 @@ public extension Coordinatable {
     /// descendants resolve once, deepest and topmost first, after the branch
     /// is detached.
     func dismissCoordinator() {
-        guard let parent else { return }
-        let matches: (Destination) -> Bool = { $0.materializedCoordinatable === self }
+        guard let parent, let storage = parent._storage else { return }
+        let matches: (Destination) -> Bool = { $0.coordinatable === self }
 
-        if let flow = parent as? any FlowCoordinatable {
-            let stack = flow._stack
-            if let root = stack.root, matches(root) {
-                flow.dismissCoordinator()
-            } else if let index = stack.destinations.firstIndex(where: matches) {
-                if stack.destinations[index].routeType.isModal {
-                    parent.removeOwnModals(where: matches)
-                    return
-                }
-                let removed = Array(stack.destinations[index...])
-                withScaffoldingAnimation(stack.animation) { stack.destinations.removeSubrange(index...) }
-                resolveDismissals(removed)
+        if let index = storage.entries.firstIndex(where: matches) {
+            let entry = storage.entries[index]
+            if entry.routeType.isModal {
+                parent.removeOwnModals { $0.id == entry.id }
+            } else {
+                storage.removeEntries(from: index)
             }
-        } else if let root = parent as? any RootCoordinatable {
-            let container = root._root
-            if let index = container.modals.firstIndex(where: matches) {
-                let removedID = container.modals[index].id
-                parent.removeOwnModals { $0.id == removedID }
-            } else if let destination = container.root, matches(destination) {
-                root.dismissCoordinator()
-            }
-        } else if let tab = parent as? any TabCoordinatable {
-            let container = tab._tabItems
-            if let index = container.modals.firstIndex(where: matches) {
-                let removedID = container.modals[index].id
-                parent.removeOwnModals { $0.id == removedID }
+        } else if storage.structuralDestinations.contains(where: matches) {
+            if storage.structuralChildDismissesOwner {
+                parent.dismissCoordinator()
             } else {
                 Logger(subsystem: "Scaffolding", category: "Dismissal")
-                    .warning("Tab children are structural. Remove or replace the tab on its owner.")
-            }
-        } else if let split = parent as? any SplitCoordinatable {
-            let container = split._columns
-            if let index = container.modals.firstIndex(where: matches) {
-                let removedID = container.modals[index].id
-                parent.removeOwnModals { $0.id == removedID }
-            } else {
-                Logger(subsystem: "Scaffolding", category: "Dismissal")
-                    .warning("Split columns are structural. Replace the column on its owner.")
+                    .warning("Tabs and split columns are structural. Remove the tab or replace the column on its owner.")
             }
         }
-    }
-
-    /// Casts type-erased route metadata to this coordinator's
-    /// `Destinations.Meta`, or returns `nil` for another coordinator's case.
-    func resolveMeta(_ meta: any DestinationMeta) -> Destinations.Meta? {
-        return meta as? Self.Destinations.Meta
     }
 
     /// Removes this coordinator's most recent modal request, even a queued one.
@@ -323,9 +240,8 @@ public extension Coordinatable {
         // route that is actually leaving its presenter, not an inner root.
         var subject: any Coordinatable = self
         while let destination = subject._owningDestination(), let owner = subject.parent {
-            let isFlowRoot = (owner as? any FlowCoordinatable)?._stack.root?.id == destination.id
-            let isRoot = (owner as? any RootCoordinatable)?._root.root?.id == destination.id
-            if isFlowRoot || isRoot {
+            if let storage = owner._storage, storage.structuralChildDismissesOwner,
+               storage.structuralDestinations.contains(where: { $0.id == destination.id }) {
                 subject = owner
                 continue
             }
@@ -340,48 +256,19 @@ public extension Coordinatable {
 
 @MainActor
 extension Coordinatable {
-    /// Walks the parent's stack/root/tabItems to find the destination
-    /// that wraps `self`.
+    /// The destination in the parent's container that wraps `self`:
+    /// structural destinations first, then pushes and modal requests.
     func _owningDestination() -> Destination? {
-        guard let parent else { return nil }
-
-        let candidates: [Destination] = {
-            if let flow = parent as? any FlowCoordinatable {
-                var arr: [Destination] = []
-                if let r = flow._stack.root { arr.append(r) }
-                arr.append(contentsOf: flow._stack.destinations)
-                return arr
-            }
-            if let root = parent as? any RootCoordinatable {
-                var arr: [Destination] = []
-                if let r = root._root.root { arr.append(r) }
-                arr.append(contentsOf: root._root.modals)
-                return arr
-            }
-            if let tab = parent as? any TabCoordinatable {
-                var arr: [Destination] = tab._tabItems.tabs
-                arr.append(contentsOf: tab._tabItems.modals)
-                return arr
-            }
-            if let split = parent as? any SplitCoordinatable {
-                var arr: [Destination] = []
-                if let sidebar = split._columns.sidebar { arr.append(sidebar) }
-                if let content = split._columns.content { arr.append(content) }
-                if let detail = split._columns.detail { arr.append(detail) }
-                arr.append(contentsOf: split._columns.modals)
-                return arr
-            }
-            return []
-        }()
-
-        return candidates.first { $0.materializedCoordinatable === self }
+        guard let storage = parent?._storage else { return nil }
+        return (storage.structuralDestinations + storage.entries)
+            .first { $0.coordinatable === self }
     }
 }
 
 @MainActor
 extension Coordinatable {
     /// Removes a modal destination hosted directly on this coordinator's
-    /// container (Root.modals or TabItems.modals) and fires its dismissal
+    /// container (Root.modals, TabItems.modals, or SplitColumns.modals) and fires its dismissal
     /// resolution. No-op for FlowCoordinatable, which manages modals
     /// through its FlowStack.
     func removeContainerModal(id: UUID, type: ModalPresentationType) {
@@ -399,7 +286,7 @@ extension Coordinatable {
 
 /// The interface of a generated `Destinations` enum.
 ///
-/// ``Scaffoldable(injectsCoordinator:codable:)`` generates the conformance.
+/// ``Scaffoldable(codable:)`` generates the conformance.
 /// Don't adopt it yourself.
 @MainActor
 public protocol Destinationable {
@@ -432,7 +319,17 @@ extension Destinationable {
     /// resolved from, so navigation state can be captured later.
     func resolvedValue(for instance: Owner) -> Destination {
         var destination = value(for: instance)
-        destination.setSource(self)
+        destination.source = self
         return destination
     }
+}
+
+/// Structural destinations have nothing to fall back to, so an unavailable
+/// one is left empty and reported instead of trapping in the route factory.
+@MainActor
+func _isAvailableInitially<Route: Destinationable>(_ route: Route, as role: String) -> Bool {
+    guard !route.isAvailable else { return true }
+    Logger(subsystem: "Scaffolding", category: "Hierarchy")
+        .fault("Scaffolding: the initial \(role, privacy: .public) route \(String(describing: route.meta), privacy: .public) is unavailable on this OS and was left empty. Check isAvailable before seeding it.")
+    return false
 }

@@ -5,6 +5,9 @@ public extension Coordinatable {
     /// Whether this coordinator owns a modal request, visible or queued.
     var isPresentingModal: Bool { !ownModalDestinations.isEmpty }
 
+    // Typed-route overloads generated in the class body must win
+    // for the same leading-dot spelling, so this untyped form steps aside.
+    @_disfavoredOverload
     @discardableResult
     func present(
         _ destination: Destinations,
@@ -15,7 +18,9 @@ public extension Coordinatable {
         return self
     }
 
-    func present<T: Coordinatable>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _present<T: Coordinatable>(
         _ destination: Destinations,
         as type: ModalPresentationType = .sheet,
         policy: RoutePolicy = .always,
@@ -34,7 +39,9 @@ public extension Coordinatable {
         return await destination.resolution.resultWaiter(for: resultType)()
     }
 
-    func present<T: Coordinatable, Result>(
+    /// Implementation detail of the typed overloads `@Scaffoldable` generates
+    /// for typed routes. Call the route with a leading dot instead.
+    func _present<T: Coordinatable, Result>(
         _ destination: Destinations,
         as type: ModalPresentationType = .sheet,
         policy: RoutePolicy = .always,
@@ -81,82 +88,9 @@ public extension Coordinatable {
     }
 }
 
-// MARK: - Deprecated presentation compatibility
-
-@MainActor
-public extension Coordinatable {
-    /// Deprecated. Use ``Coordinatable/present(_:as:policy:awaiting:)`` instead.
-    ///
-    /// Pass `Void.self` and put the `onDismiss` code after the `await`.
-    @available(*, deprecated, message: "Will be removed in a future update. Use await present with awaiting: instead; pass Void.self to wait without a result.")
-    @discardableResult
-    func present(
-        _ destination: Destinations,
-        as type: ModalPresentationType = .sheet,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void
-    ) -> Self {
-        _ = makeModal(destination, as: type, policy: policy, onDismiss: onDismiss)
-        return self
-    }
-
-    /// Deprecated. Use ``Coordinatable/present(_:as:policy:expecting:)`` instead.
-    ///
-    /// Add `awaiting:` when the call also relied on dismissal.
-    @discardableResult
-    @available(*, deprecated, message: "Will be removed in a future update. Use expecting: for child access; combine it with awaiting: for dismissal/results.")
-    func present<T: Coordinatable>(
-        _ destination: Destinations,
-        as type: ModalPresentationType = .sheet,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void = { },
-        _ action: @escaping @MainActor (T) -> Void
-    ) -> Self {
-        guard let dest = makeModal(destination, as: type, policy: policy, onDismiss: onDismiss) else { return self }
-        if let coordinator = dest.coordinatable as? T {
-            action(coordinator)
-        }
-        return self
-    }
-
-    /// Deprecated. Use ``Coordinatable/present(_:as:policy:expecting:awaiting:)`` instead.
-    ///
-    /// Pass `Void.self` and put the `onDismiss` code after `await result()`.
-    @available(*, deprecated, message: "Will be removed in a future update. Use expecting: with awaiting: to get the child immediately and await its result.")
-    func present<T: Coordinatable>(
-        _ destination: Destinations,
-        as type: ModalPresentationType = .sheet,
-        policy: RoutePolicy = .always,
-        onDismiss: @escaping @MainActor () -> Void,
-        expecting coordinatorType: T.Type
-    ) -> T? {
-        makeModal(destination, as: type, policy: policy, onDismiss: onDismiss)?.coordinatable as? T
-    }
-
-    /// Deprecated. Use ``Coordinatable/present(_:as:policy:awaiting:)`` instead.
-    ///
-    /// Pass `Void.self` to wait for dismissal only.
-    @available(*, deprecated, message: "Will be removed in a future update. Use await present with awaiting: Void.self to wait for dismissal, or awaiting: Result.self to receive a result.")
-    func presentAndWait(
-        _ destination: Destinations,
-        as type: ModalPresentationType = .sheet,
-        policy: RoutePolicy = .always
-    ) async {
-        _ = await present(destination, as: type, policy: policy, awaiting: Void.self)
-    }
-}
-
 @MainActor
 extension Coordinatable {
-    var ownModalDestinations: [Destination] {
-        if let flow = self as? any FlowCoordinatable {
-            return flow._resolvedStack.destinations.filter { $0.routeType.isModal }
-        }
-        if let root = self as? any RootCoordinatable { return root._resolvedRoot.modals }
-        if let tabs = self as? any TabCoordinatable { return tabs._resolvedTabItems.modals }
-        if let split = self as? any SplitCoordinatable { return split._resolvedSplitColumns.modals }
-        return []
-    }
+    var ownModalDestinations: [Destination] { _resolvedStorage?.ownModals ?? [] }
 
     var presentationQueue: [Destination] {
         if let flow = self as? any FlowCoordinatable {
@@ -177,71 +111,47 @@ extension Coordinatable {
     func makeModal(
         _ route: Destinations,
         as type: ModalPresentationType,
-        policy: RoutePolicy,
-        onDismiss: @escaping @MainActor () -> Void = {}
+        policy: RoutePolicy
     ) -> Destination? {
         guard !modalPolicySkips(route, policy: policy) else { return nil }
-        return performPresent(route, as: type, onDismiss: onDismiss)
+        return performPresent(route, as: type)
     }
 
     func modalPolicySkips(_ route: Destinations, policy: RoutePolicy) -> Bool {
         guard route.isAvailable else { return true }
         guard case .distinct = policy else { return false }
-        return ownModalDestinations.contains { ($0.meta as? Destinations.Meta) == route.meta }
+        return ownModalDestinations.contains { $0.matches(route.meta) }
     }
 
-    /// Shared by ordinary, legacy, and restored presentations.
+    /// Shared by ordinary and restored presentations.
     /// Callers check availability and policy before constructing a destination.
     @discardableResult
     func performPresent(
         _ route: Destinations,
-        as type: ModalPresentationType,
-        onDismiss: @escaping @MainActor () -> Void
+        as type: ModalPresentationType
     ) -> Destination {
         // Resolve initial state before running the requested route factory.
-        _ = ownModalDestinations
+        let storage = _resolvedStorage
         var destination = route.resolvedValue(for: self)
-        destination.setOnDismiss(onDismiss)
-        destination.setPushType(type.presentationType)
-        destination.setRouteType(.from(presentationType: type.presentationType))
-        destination.setModalConfiguration(type.configuration)
+        destination.pushType = type.presentationType
+        destination.routeType = .from(presentationType: type.presentationType)
         destination.coordinatable?.attach(to: self, navigationLayer: false, presentation: type.presentationType)
-        withNavigationAnimation {
-            if let flow = self as? any FlowCoordinatable { flow._stack.destinations.append(destination) }
-            else if let root = self as? any RootCoordinatable { root._root.modals.append(destination) }
-            else if let tabs = self as? any TabCoordinatable { tabs._tabItems.modals.append(destination) }
-            else if let split = self as? any SplitCoordinatable { split._columns.modals.append(destination) }
-        }
+        withNavigationAnimation { storage?.entries.append(destination) }
         return destination
     }
 
     func removeOwnModals(where shouldRemove: (Destination) -> Bool) {
-        var removed: [Destination] = []
-        withNavigationAnimation {
-            if let flow = self as? any FlowCoordinatable {
-                removed = flow._resolvedStack.destinations.filter { $0.routeType.isModal && shouldRemove($0) }
-                let ids = Set(removed.map(\.id))
-                flow._resolvedStack.destinations.removeAll { ids.contains($0.id) }
-            } else if let root = self as? any RootCoordinatable {
-                removed = root._resolvedRoot.modals.filter(shouldRemove)
-                root._resolvedRoot.modals.removeAll(where: shouldRemove)
-            } else if let tabs = self as? any TabCoordinatable {
-                removed = tabs._resolvedTabItems.modals.filter(shouldRemove)
-                tabs._resolvedTabItems.modals.removeAll(where: shouldRemove)
-            } else if let split = self as? any SplitCoordinatable {
-                removed = split._resolvedSplitColumns.modals.filter(shouldRemove)
-                split._resolvedSplitColumns.modals.removeAll(where: shouldRemove)
-            }
-        }
+        guard let storage = _resolvedStorage else { return }
+        let removed = storage.ownModals.filter(shouldRemove)
+        guard !removed.isEmpty else { return }
+        let ids = Set(removed.map(\.id))
+        withNavigationAnimation { storage.entries.removeAll { ids.contains($0.id) } }
         resolveDismissals(removed)
     }
 
     @discardableResult
     func withNavigationAnimation<Value>(_ body: () -> Value) -> Value {
-        if let flow = self as? any FlowCoordinatable { return withScaffoldingAnimation(flow._stack.animation, body) }
-        if let root = self as? any RootCoordinatable { return withScaffoldingAnimation(root._root.animation, body) }
-        if let tabs = self as? any TabCoordinatable { return withScaffoldingAnimation(tabs._tabItems.animation, body) }
-        if let split = self as? any SplitCoordinatable { return withScaffoldingAnimation(split._columns.animation, body) }
-        return body()
+        guard let storage = _storage else { return body() }
+        return withScaffoldingAnimation(storage.animation, body)
     }
 }

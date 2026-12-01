@@ -51,13 +51,15 @@ public class FlowStack<Coordinator: FlowCoordinatable>: AnyFlowStack {
     /// The pushed and presented entries above the root, bottom first.
     public internal(set) var destinations: [Destination] = .init()
 
-    /// Whether the initial root and path have been resolved.
-    public internal(set) var isSetup: Bool = false
+    private(set) var isSetup: Bool = false
     private var initialRoot: Coordinator.Destinations?
     private var initialPath: [Coordinator.Destinations] = []
     private weak var coordinator: Coordinator?
 
     /// Creates a stack that shows a root.
+    ///
+    /// A root unavailable on the current OS leaves the flow empty and logs a
+    /// fault.
     ///
     /// - Parameter root: The root case.
     public init(root: Coordinator.Destinations) {
@@ -67,8 +69,9 @@ public class FlowStack<Coordinator: FlowCoordinatable>: AnyFlowStack {
     /// Creates a stack with a root and screens already pushed above it.
     ///
     /// Use it to seed a preview, a test, or a deep entry point. The path is
-    /// built on first use. Pushes unavailable on the current OS are skipped;
-    /// the root must be available.
+    /// built on first use. Pushes unavailable on the current OS are skipped.
+    /// An unavailable root leaves the flow empty and logs a fault; check
+    /// `isAvailable` when a root carries an `@available` route.
     ///
     /// ```swift
     /// var stack = FlowStack<HomeCoordinator>(root: .home, pushing: [.detail(id: 42)])
@@ -82,33 +85,30 @@ public class FlowStack<Coordinator: FlowCoordinatable>: AnyFlowStack {
         self.initialPath = path
     }
 
-    /// Resolves the initial root and path once. The framework calls this.
-    ///
-    /// - Parameter coordinator: The coordinator that owns the stack.
-    public func setup(for coordinator: Coordinator) {
+    func setup(for coordinator: Coordinator) {
         guard !isSetup else { return }
         isSetup = true
         self.coordinator = coordinator
-        if let rootDestination = initialRoot, root == nil {
+        if let rootDestination = initialRoot, root == nil, _isAvailableInitially(rootDestination, as: "flow root") {
             var rootDest = rootDestination.resolvedValue(for: coordinator)
 
             _warnIfSplitInsideNavigationStack(rootDest.coordinatable)
             rootDest.coordinatable?.attach(to: coordinator, navigationLayer: true, presentation: presentedAs)
 
-            if let presentedAs = presentedAs {
-                rootDest.setPushType(presentedAs)
+            if let presentedAs {
+                rootDest.pushType = presentedAs
             }
 
             root = rootDest
-            self.initialRoot = nil
         }
+        initialRoot = nil
         if !initialPath.isEmpty {
             for element in initialPath where element.isAvailable {
                 var dest = element.resolvedValue(for: coordinator)
 
                 _warnIfSplitInsideNavigationStack(dest.coordinatable)
-                dest.setPushType(.push)
-                dest.setRouteType(.push)
+                dest.pushType = .push
+                dest.routeType = .push
                 dest.coordinatable?.attach(to: coordinator, navigationLayer: true, presentation: .push)
 
                 destinations.append(dest)
@@ -117,14 +117,6 @@ public class FlowStack<Coordinator: FlowCoordinatable>: AnyFlowStack {
         }
     }
 
-    /// Sets the hosting coordinator. The framework calls this.
-    public func setParent(_ parent: any Coordinatable) {
-        self.parent = parent
-    }
-
-    func setAnimation(animation: Animation?) {
-        self.animation = animation
-    }
 }
 
 @MainActor
@@ -166,77 +158,46 @@ extension FlowStack {
         resolveDismissals(removed)
     }
 
-    func popToFirst(_ destination: Coordinator.Destinations.Meta) -> Destination? {
-        if let root = root,
-           let rootMeta = root.meta as? Coordinator.Destinations.Meta,
-           rootMeta == destination {
+    func popToFirst(_ meta: Coordinator.Destinations.Meta) -> Destination? {
+        if let root, root.matches(meta) {
             popToRoot()
             return root
         }
-
-        guard let firstIndex = destinations.firstIndex(where: { dest in
-            guard let destMeta = dest.meta as? Coordinator.Destinations.Meta else { return false }
-            return destMeta == destination
-        }) else {
-            return nil
-        }
-
-        let targetDestination = destinations[firstIndex]
-
-        let newCount = firstIndex + 1
-        if destinations.count > newCount {
-            let removed = Array(destinations[newCount...])
-            withScaffoldingAnimation(animation) {
-                destinations.removeSubrange(newCount...)
-            }
-            resolveDismissals(removed)
-        }
-
-        return targetDestination
+        return pop(toIndex: destinations.firstIndex { $0.matches(meta) })
     }
 
-    func popToLast(_ destination: Coordinator.Destinations.Meta) -> Destination? {
-        guard let lastIndex = destinations.lastIndex(where: { dest in
-            guard let destMeta = dest.meta as? Coordinator.Destinations.Meta else { return false }
-            return destMeta == destination
-        }) else {
-            if let root, let rootMeta = root.meta as? Coordinator.Destinations.Meta,
-               rootMeta == destination {
-                popToRoot()
-                return root
-            }
-            return nil
+    func popToLast(_ meta: Coordinator.Destinations.Meta) -> Destination? {
+        if let index = destinations.lastIndex(where: { $0.matches(meta) }) {
+            return pop(toIndex: index)
         }
-
-        let targetDestination = destinations[lastIndex]
-
-        let newCount = lastIndex + 1
-        if destinations.count > newCount {
-            let removed = Array(destinations[newCount...])
-            withScaffoldingAnimation(animation) {
-                destinations.removeSubrange(newCount...)
-            }
-            resolveDismissals(removed)
-        }
-
-        return targetDestination
+        guard let root, root.matches(meta) else { return nil }
+        popToRoot()
+        return root
     }
 
-    func setRoot(root: Destination, animation: Animation?) {
+    /// Removes everything above the entry at `index` and returns that entry.
+    private func pop(toIndex index: Int?) -> Destination? {
+        guard let index else { return nil }
+        let target = destinations[index]
+        pop(count: destinations.count - index - 1)
+        return target
+    }
+
+    @discardableResult
+    func setRoot(root: Destination, animation: Animation?) -> Destination {
         let removed = [self.root].compactMap { $0 } + destinations
+        var root = root
         withScaffoldingAnimation(animation ?? self.animation) {
             destinations.removeAll()
-            var mutableRoot = root
-            _warnIfSplitInsideNavigationStack(mutableRoot.coordinatable)
+            _warnIfSplitInsideNavigationStack(root.coordinatable)
             if let coordinator {
-                mutableRoot.coordinatable?.attach(to: coordinator, navigationLayer: true, presentation: presentedAs)
+                root.coordinatable?.attach(to: coordinator, navigationLayer: true, presentation: presentedAs)
             }
-            if let presentedAs, mutableRoot.pushType == nil {
-                mutableRoot.setPushType(presentedAs)
-            }
-            self.root = mutableRoot
+            if root.pushType == nil { root.pushType = presentedAs }
+            self.root = root
         }
         resolveDismissals(removed)
+        return root
     }
 }
 
@@ -244,8 +205,29 @@ extension FlowStack {
 protocol _MutableFlowStack: AnyFlowStack, _MutableCoordinatableData {
     var root: Destination? { get set }
     var destinations: [Destination] { get set }
-    var animation: Animation? { get set }
-    var presentedAs: PresentationType? { get set }
 }
 
-extension FlowStack: _MutableFlowStack {}
+extension FlowStack: _MutableFlowStack {
+    var kindLabel: String { "flow" }
+
+    var structure: [(role: HierarchyRole, destination: Destination)] {
+        root.map { [(.root, $0)] } ?? []
+    }
+
+    func updateStructure(_ transform: (Destination) -> Destination) {
+        root = root.map(transform)
+    }
+
+    // A flow provides the navigation layer to its structural root whether it
+    // owns the native stack or shares an ancestor's.
+    func structuralNavigationLayer(inherited: Bool) -> Bool { true }
+
+    var structuralChildDismissesOwner: Bool { true }
+
+    var forwardedDestination: Destination? { nil }
+
+    var entries: [Destination] {
+        get { destinations }
+        set { destinations = newValue }
+    }
+}

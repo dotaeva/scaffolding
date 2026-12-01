@@ -92,14 +92,16 @@ public class SplitColumns<Coordinator: SplitCoordinatable>: AnySplitColumns {
     /// ``SplitCoordinatable/setTransitionAnimation(_:)``.
     public internal(set) var animation: Animation? = .default
 
-    /// Whether the initial columns have been resolved.
-    public internal(set) var isSetup: Bool = false
+    private(set) var isSetup: Bool = false
     private var initialSidebar: Coordinator.Destinations?
     private var initialContent: Coordinator.Destinations?
     private var initialDetail: Coordinator.Destinations?
     private weak var coordinator: Coordinator?
 
     /// Creates a two-column split.
+    ///
+    /// A column whose case is unavailable on the current OS stays empty and
+    /// logs a fault.
     ///
     /// - Parameters:
     ///   - sidebar: The sidebar destination.
@@ -119,6 +121,9 @@ public class SplitColumns<Coordinator: SplitCoordinatable>: AnySplitColumns {
     }
 
     /// Creates a three-column split.
+    ///
+    /// A column whose case is unavailable on the current OS stays empty and
+    /// logs a fault.
     ///
     /// - Parameters:
     ///   - sidebar: The sidebar destination.
@@ -140,67 +145,36 @@ public class SplitColumns<Coordinator: SplitCoordinatable>: AnySplitColumns {
         self.preferredCompactColumn = preferredCompactColumn
     }
 
-    /// Resolves the initial columns once; later calls do nothing.
-    ///
-    /// The framework calls this before rendering or navigating.
-    ///
-    /// - Parameter coordinator: The coordinator that owns this container.
-    public func setup(for coordinator: Coordinator) {
+    func setup(for coordinator: Coordinator) {
         guard !isSetup else { return }
         isSetup = true
         self.coordinator = coordinator
 
-        if let initialSidebar, sidebar == nil {
-            sidebar = resolve(initialSidebar, as: .sidebar, for: coordinator)
+        if let initialSidebar, sidebar == nil, _isAvailableInitially(initialSidebar, as: "sidebar column") {
+            sidebar = adopting(initialSidebar.resolvedValue(for: coordinator), as: .sidebar)
         }
-        if let initialContent, content == nil {
-            content = resolve(initialContent, as: .content, for: coordinator)
+        if let initialContent, content == nil, _isAvailableInitially(initialContent, as: "content column") {
+            content = adopting(initialContent.resolvedValue(for: coordinator), as: .content)
         }
-        if let initialDetail, detail == nil {
-            detail = resolve(initialDetail, as: .detail, for: coordinator)
+        if let initialDetail, detail == nil, _isAvailableInitially(initialDetail, as: "detail column") {
+            detail = adopting(initialDetail.resolvedValue(for: coordinator), as: .detail)
         }
         initialSidebar = nil
         initialContent = nil
         initialDetail = nil
-
     }
 
-    /// Records the coordinator hosting this split. The framework calls it.
-    public func setParent(_ parent: any Coordinatable) {
-        self.parent = parent
-    }
-
-    private func resolve(
-        _ destination: Coordinator.Destinations,
-        as column: SplitColumn,
-        for coordinator: Coordinator
-    ) -> Destination {
-        var dest = destination.resolvedValue(for: coordinator)
-        dest.setColumn(column)
-        // Each column provides its own navigation layer inside the split
-        // view — a child flow builds its own NavigationStack there.
-        dest.coordinatable?.attach(to: coordinator, navigationLayer: false, presentation: presentedAs)
-
-        if let presentedAs {
-            dest.setPushType(presentedAs)
-            propagateDestinationType(to: dest.coordinatable, as: presentedAs)
+    /// Places a destination in a column and attaches its child, if any.
+    private func adopting(_ destination: Destination, as column: SplitColumn) -> Destination {
+        var destination = destination
+        destination.column = column
+        if let coordinator {
+            // Each column provides its own navigation layer inside the split
+            // view — a child flow builds its own NavigationStack there.
+            destination.coordinatable?.attach(to: coordinator, navigationLayer: false, presentation: presentedAs)
         }
-
-        return dest
-    }
-
-    private func propagateDestinationType(to coordinatable: (any Coordinatable)?, as type: PresentationType) {
-        guard let coordinatable = coordinatable else { return }
-
-        if let flowCoordinator = coordinatable as? any FlowCoordinatable {
-            flowCoordinator.setPresentedAs(type)
-        } else if let tabCoordinator = coordinatable as? any TabCoordinatable {
-            tabCoordinator.setPresentedAs(type)
-        } else if let rootCoordinator = coordinatable as? any RootCoordinatable {
-            rootCoordinator.setPresentedAs(type)
-        } else if let splitCoordinator = coordinatable as? any SplitCoordinatable {
-            splitCoordinator.setPresentedAs(type)
-        }
+        if destination.pushType == nil { destination.pushType = presentedAs }
+        return destination
     }
 }
 
@@ -208,26 +182,17 @@ extension SplitColumns {
     /// Replaces the destination shown in the given column, resolving the
     /// dismissal of the previous one exactly once.
     func replace(_ column: SplitColumn, with destination: Destination) -> Destination {
-        var dest = destination
-        dest.setColumn(column)
-        if let coordinator {
-            dest.coordinatable?.attach(to: coordinator, navigationLayer: false, presentation: presentedAs)
-        }
-        if let presentedAs, dest.pushType == nil {
-            dest.setPushType(presentedAs)
-            propagateDestinationType(to: dest.coordinatable, as: presentedAs)
-        }
-
+        let destination = adopting(destination, as: column)
         let previous = self.destination(for: column)
         withScaffoldingAnimation(animation) {
             switch column {
-            case .sidebar: sidebar = dest
-            case .content: content = dest
-            case .detail: detail = dest
+            case .sidebar: sidebar = destination
+            case .content: content = destination
+            case .detail: detail = destination
             }
         }
         previous?.resolveDismissal()
-        return dest
+        return destination
     }
 
     /// The destination currently shown in the given column, if any.
@@ -254,14 +219,38 @@ extension SplitColumns {
 
 @MainActor
 protocol _MutableSplitColumns: AnySplitColumns, _MutableCoordinatableData {
-    var animation: Animation? { get set }
     var sidebar: Destination? { get set }
     var content: Destination? { get set }
     var detail: Destination? { get set }
     var columnVisibility: NavigationSplitViewVisibility { get set }
     var preferredCompactColumn: NavigationSplitViewColumn { get set }
-    var presentedAs: PresentationType? { get set }
     var modals: [Destination] { get set }
 }
 
-extension SplitColumns: _MutableSplitColumns {}
+extension SplitColumns: _MutableSplitColumns {
+    var kindLabel: String { "split" }
+
+    var structure: [(role: HierarchyRole, destination: Destination)] {
+        [(SplitColumn.sidebar, sidebar), (.content, content), (.detail, detail)].compactMap { column, destination in
+            destination.map { (.column(column), $0) }
+        }
+    }
+
+    func updateStructure(_ transform: (Destination) -> Destination) {
+        sidebar = sidebar.map(transform)
+        content = content.map(transform)
+        detail = detail.map(transform)
+    }
+
+    // Each column starts its own navigation stack.
+    func structuralNavigationLayer(inherited: Bool) -> Bool { false }
+
+    var structuralChildDismissesOwner: Bool { false }
+
+    var forwardedDestination: Destination? { nil }
+
+    var entries: [Destination] {
+        get { modals }
+        set { modals = newValue }
+    }
+}

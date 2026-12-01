@@ -54,72 +54,79 @@ public class Root<Coordinator: RootCoordinatable>: AnyRoot {
     /// This coordinator's modal requests in order; the first is visible.
     public internal(set) var modals: [Destination] = []
 
-    /// Whether the initial root has been resolved.
-    public internal(set) var isSetup: Bool = false
+    private(set) var isSetup: Bool = false
     private var initialRoot: Coordinator.Destinations?
     private weak var coordinator: Coordinator?
     
     /// Creates a container that shows `root` first.
     ///
-    /// The destination is built on first render, navigation, or query.
+    /// The destination is built on first render, navigation, or query. A
+    /// case unavailable on the current OS leaves the container empty and logs
+    /// a fault.
     ///
     /// - Parameter root: The initial root case.
     public init(root: Coordinator.Destinations) {
         self.initialRoot = root
     }
     
-    /// Resolves the initial root for the owning coordinator.
-    ///
-    /// The framework calls this. Later calls do nothing.
-    ///
-    /// - Parameter coordinator: The owning coordinator.
-    public func setup(for coordinator: Coordinator) {
+    func setup(for coordinator: Coordinator) {
         guard !isSetup else { return }
         isSetup = true
         self.coordinator = coordinator
-        if let rootDestination = initialRoot, root == nil {
+        if let rootDestination = initialRoot, root == nil, _isAvailableInitially(rootDestination, as: "root") {
             var rootDest = rootDestination.resolvedValue(for: coordinator)
-            
+
             rootDest.coordinatable?.attach(to: coordinator, navigationLayer: hasLayerNavigationCoordinator, presentation: presentedAs)
             rootDest.pushType = presentedAs
 
             root = rootDest
-            self.initialRoot = nil
         }
-    }
-    
-    /// Sets the hosting coordinator. The framework calls this.
-    public func setParent(_ parent: any Coordinatable) {
-        self.parent = parent
-    }
-    
-    func setAnimation(animation: Animation?) {
-        self.animation = animation
+        initialRoot = nil
     }
 }
 
 extension Root {
-    func setRoot(root: Destination, animation: Animation?) {
+    @discardableResult
+    func setRoot(root: Destination, animation: Animation?) -> Destination {
         let previous = self.root
+        var root = root
         withScaffoldingAnimation(animation ?? self.animation) {
-            var mutableRoot = root
             if let coordinator {
-                mutableRoot.coordinatable?.attach(to: coordinator, navigationLayer: hasLayerNavigationCoordinator, presentation: presentedAs)
+                root.coordinatable?.attach(to: coordinator, navigationLayer: hasLayerNavigationCoordinator, presentation: presentedAs)
             }
-            mutableRoot.pushType = presentedAs
-
-            self.root = mutableRoot
+            root.pushType = presentedAs
+            self.root = root
         }
         previous?.resolveDismissal()
+        return root
     }
 }
 
 @MainActor
 protocol _MutableRoot: AnyRoot, _MutableCoordinatableData {
     var root: Destination? { get set }
-    var animation: Animation? { get set }
-    var presentedAs: PresentationType? { get set }
     var modals: [Destination] { get set }
 }
 
-extension Root: _MutableRoot {}
+extension Root: _MutableRoot {
+    var kindLabel: String { "root" }
+
+    var structure: [(role: HierarchyRole, destination: Destination)] {
+        root.map { [(.root, $0)] } ?? []
+    }
+
+    func updateStructure(_ transform: (Destination) -> Destination) {
+        root = root.map(transform)
+    }
+
+    func structuralNavigationLayer(inherited: Bool) -> Bool { inherited }
+
+    var structuralChildDismissesOwner: Bool { true }
+
+    var forwardedDestination: Destination? { root }
+
+    var entries: [Destination] {
+        get { modals }
+        set { modals = newValue }
+    }
+}

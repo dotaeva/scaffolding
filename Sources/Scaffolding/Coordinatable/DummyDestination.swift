@@ -44,14 +44,6 @@ final class DummyCoordinatable: @MainActor Coordinatable {
         EmptyView()
     }
     
-    func setHasLayerNavigationCoordinatable(_ value: Bool) {
-        hasLayerNavigationCoordinatable = value
-    }
-    
-    func setParent(_ value: any Coordinatable) {
-        parent = value
-    }
-    
     static let shared = DummyCoordinatable()
 }
 
