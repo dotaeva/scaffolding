@@ -1,14 +1,13 @@
 //
-//  ScaffoldingIgnoredMacro.swift
+//  RouteMacro.swift
 //  Scaffolding
-//
-//  Created by Alexandr Valíček on 26.09.2025.
 //
 
 import SwiftSyntax
 import SwiftSyntaxMacros
 
-public struct ScaffoldingIgnoredMacro: PeerMacro {
+/// A marker read by ``ScaffoldableMacro``; it adds nothing itself.
+public struct RouteMacro: PeerMacro {
     public static func expansion(
         of node: AttributeSyntax,
         providingPeersOf declaration: some DeclSyntaxProtocol,

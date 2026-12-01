@@ -12,6 +12,6 @@ import SwiftSyntaxMacros
 struct ScaffoldingPlugin: CompilerPlugin {
     let providingMacros: [Macro.Type] = [
         ScaffoldableMacro.self,
-        ScaffoldingIgnoredMacro.self,
+        RouteMacro.self,
     ]
 }

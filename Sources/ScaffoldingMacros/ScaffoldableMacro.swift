@@ -28,14 +28,25 @@ public struct ScaffoldableMacro: MemberMacro {
         let modifiers = Set(classDecl.modifiers.map { $0.name.text })
         let accessModifier = !modifiers.isDisjoint(with: ["public", "open"]) ? "public "
             : modifiers.contains("package") ? "package " : ""
-        let injectsCoordinator = try parseBoolArgument(named: "injectsCoordinator", from: node)
         let codable = try parseBoolArgument(named: "codable", from: node) ?? false
 
         let functions = extractFunctions(from: classDecl)
-        let trackedFunctions = try filterTrackedFunctions(
+        let trackedFunctions = filterTrackedFunctions(
             functions, coordinatableType: coordinatableType,
             typeContext: RouteTypeContext(classDecl), context: context
         )
+
+        // Earlier versions inferred routes from return types. Say so once
+        // instead of leaving an empty Destinations enum to explain itself.
+        let hasMarkedRoute = functions.contains { hasAttribute($0.function, named: "Route") }
+        if !hasMarkedRoute, let unmarked = functions.first(where: {
+            isRouteType(parseReturnType($0.function.signature.returnClause?.type)) && $0.function.name.text != "customize"
+        }) {
+            context.diagnose(Diagnostic(node: unmarked.function.name, message: ScaffoldingMacroWarning(
+                message: "This coordinator declares no routes. Routes are not inferred from return types; mark each route function with @Route.",
+                severity: .error
+            )))
+        }
 
         let destinationsEnum = try generateDestinationsEnum(
             className: className,
@@ -74,14 +85,9 @@ public struct ScaffoldableMacro: MemberMacro {
                 """))
         }
 
-        // Emit the env-injection opt-out flag when explicitly disabled.
-        // The default true value is provided by Coordinatable's protocol
-        // extension; only the opt-out needs to be materialised.
-        if injectsCoordinator == false {
-            members.append(DeclSyntax(stringLiteral: """
-                \(accessModifier)nonisolated var _injectsCoordinator: Bool { false }
-                """))
-        }
+        members += generateTypedRouteMembers(
+            for: trackedFunctions, coordinatableType: coordinatableType, accessModifier: accessModifier
+        )
 
         return members
     }
@@ -132,7 +138,7 @@ public struct ScaffoldableMacro: MemberMacro {
     }
 
     /// Infers the kind from the declared state container — `FlowStack`,
-    /// `TabItems`, or `Root` — in either spelling:
+    /// `TabItems`, `Root`, or `SplitColumns` — in either spelling:
     ///
     /// ```swift
     /// var stack = FlowStack<HomeCoordinator>(root: .home)   // initializer
@@ -202,22 +208,40 @@ public struct ScaffoldableMacro: MemberMacro {
         coordinatableType: CoordinatableType,
         typeContext: RouteTypeContext,
         context: some MacroExpansionContext
-    ) throws -> [TrackedFunction] {
+    ) -> [TrackedFunction] {
         var trackedFunctions: [TrackedFunction] = []
 
         
         for conditional in functions {
             let function = conditional.function
-            let hasScaffoldingIgnored = hasAttribute(function, named: "ScaffoldingIgnored")
-            
-            if hasScaffoldingIgnored {
+            // Routes are declared, never inferred: a function is a route
+            // only when it carries @Route.
+            guard hasAttribute(function, named: "Route") else { continue }
+            guard function.name.text != "customize" else {
+                context.diagnose(Diagnostic(node: function.name, message: ScaffoldingMacroWarning(
+                    message: "customize(_:) wraps the coordinator's content and cannot be a route; remove @Route.",
+                    severity: .error
+                )))
                 continue
             }
-            
-            let returnTypeInfo = try parseReturnType(function.signature.returnClause?.type)
-            let shouldAutoTrack = shouldAutoTrackFunction(returnType: returnTypeInfo)
-            
-            if shouldAutoTrack {
+
+            var returnTypeInfo = parseReturnType(function.signature.returnClause?.type)
+            var childType: String?
+            if !isRouteType(returnTypeInfo) {
+                // A macro sees syntax, not conformances: any other concrete
+                // return type is taken to be a child coordinator.
+                guard let type = function.signature.returnClause?.type, let typed = typedChild(of: type) else {
+                    context.diagnose(Diagnostic(node: function, message: ScaffoldingMacroWarning(
+                        message: "@Route requires a route return type: some View, any Coordinatable, a concrete coordinator class such as SettingsCoordinator, or a tab tuple such as (SettingsCoordinator, some View).",
+                        severity: .error
+                    )))
+                    continue
+                }
+                returnTypeInfo = typed.info
+                childType = typed.child
+            }
+
+            do {
                 if let problem = unsupportedSignature(function) {
                     context.diagnose(Diagnostic(node: function, message: ScaffoldingMacroWarning(message: problem, severity: .error)))
                     continue
@@ -226,12 +250,12 @@ public struct ScaffoldableMacro: MemberMacro {
                     $0.originalFunction.name.text == function.name.text && !$0.isExclusive(with: conditional.branches)
                 }) else {
                     context.diagnose(Diagnostic(node: function.name, message: ScaffoldingMacroWarning(
-                        message: "Scaffolding routes must have unique names; rename this overload or mark it @ScaffoldingIgnored.", severity: .error
+                        message: "Scaffolding routes must have unique names; rename this overload.", severity: .error
                     )))
                     continue
                 }
                 // Warn about tuple types in non-TabCoordinatable
-                if coordinatableType != .tab && returnTypeInfo.isTupleType {
+                if coordinatableType != .tab && returnTypeInfo.hasTabLabel {
                     context.diagnose(Diagnostic(
                         node: function,
                         message: ScaffoldingMacroWarning.tupleIgnoredInNonTabCoordinatable
@@ -247,9 +271,10 @@ public struct ScaffoldableMacro: MemberMacro {
                 }
                 
                 for branches in typeContext.branches(for: conditional) {
-                    trackedFunctions.append(try TrackedFunction(
+                    trackedFunctions.append(TrackedFunction(
                         function: function,
                         returnType: returnTypeInfo,
+                        childType: childType,
                         branches: branches,
                         typeContext: typeContext
                     ))
@@ -277,7 +302,7 @@ public struct ScaffoldableMacro: MemberMacro {
             function.signature.parameterClause.parameters.contains(where: {
                 containsOpaqueType(Syntax($0.type))
             }) {
-            return "Scaffolding routes cannot be generic; use a concrete parameter type or mark the helper @ScaffoldingIgnored."
+            return "Scaffolding routes cannot be generic; use a concrete parameter type."
         }
         if function.signature.effectSpecifiers != nil {
             return "Scaffolding route factories must be synchronous and nonthrowing; perform async or throwing work before routing."
@@ -311,9 +336,34 @@ public struct ScaffoldableMacro: MemberMacro {
         return nil
     }
 
+    /// The child type a typed route names: the return type itself, or the
+    /// first element of a tab tuple.
+    private static func typedChild(of type: TypeSyntax) -> (info: ReturnTypeInfo, child: String)? {
+        func concrete(_ type: TypeSyntax) -> String? {
+            guard type.is(IdentifierTypeSyntax.self) || type.is(MemberTypeSyntax.self),
+                  let name = typeBaseName(type), name != "Void", name != "TabRole" else { return nil }
+            return type.trimmedDescription
+        }
+        if let child = concrete(type) { return (.concreteChild, child) }
+        guard let tuple = type.as(TupleTypeSyntax.self), let first = tuple.elements.first,
+              let child = concrete(first.type) else { return nil }
+        let rest = tuple.elements.dropFirst().map { element -> String in
+            if let opaque = element.type.as(SomeOrAnyTypeSyntax.self),
+               opaque.someOrAnySpecifier.tokenKind == .keyword(.some),
+               typeBaseName(opaque.constraint) == "View" { return "view" }
+            return typeBaseName(element.type) == "TabRole" ? "role" : "other"
+        }
+        switch rest {
+        case ["view"]: return (.coordinatableViewTuple, child)
+        case ["role"]: return (.coordinatableTabRoleTuple, child)
+        case ["view", "role"]: return (.coordinatableViewTabRoleTuple, child)
+        default: return nil
+        }
+    }
+
     /// Match syntax nodes, never substrings: closures, arrays and unrelated
     /// generic types may contain these words without being destinations.
-    private static func parseReturnType(_ type: TypeSyntax?) throws -> ReturnTypeInfo {
+    private static func parseReturnType(_ type: TypeSyntax?) -> ReturnTypeInfo {
         guard let type else { return .void }
         enum Component { case view, coordinator, role, other }
         func component(_ type: TypeSyntax) -> Component {
@@ -343,9 +393,9 @@ public struct ScaffoldableMacro: MemberMacro {
         }
     }
 
-    private static func shouldAutoTrackFunction(returnType: ReturnTypeInfo) -> Bool {
+    private static func isRouteType(_ returnType: ReturnTypeInfo) -> Bool {
         switch returnType {
-        case .someView, .anyCoordinatable,
+        case .someView, .anyCoordinatable, .concreteChild,
              .coordinatableViewTuple, .viewViewTuple,
              .viewTabRoleTuple, .coordinatableTabRoleTuple,
              .viewViewTabRoleTuple, .coordinatableViewTabRoleTuple:
@@ -362,12 +412,12 @@ public struct ScaffoldableMacro: MemberMacro {
         codable: Bool = false
     ) throws -> EnumDeclSyntax {
         let metaCases = functions.map { $0.wrapping("case \($0.name)") }.joined(separator: "\n")
-        let mainCases = try functions.map {
+        let mainCases = functions.map {
             // Swift forbids introduction availability on payload-bearing cases.
             // Their payloads must exist at the coordinator's deployment floor;
             // isAvailable and value(for:) still guard the route factory.
             let availability = $0.parameters.isEmpty ? $0.availabilityAttributes : ""
-            return $0.wrapping(generateDocumentationTrivia(for: $0).description + availability + (try generateEnumCaseDecl(for: $0)).description)
+            return $0.wrapping(generateDocumentationTrivia(for: $0).description + availability + generateEnumCaseDecl(for: $0).description)
         }.joined(separator: "\n")
         let defaultFactories = functions.map {
             generateDefaultFactories(for: $0, accessModifier: accessModifier)
@@ -415,7 +465,7 @@ public struct ScaffoldableMacro: MemberMacro {
         """)
     }
 
-    private static func generateEnumCaseDecl(for function: TrackedFunction) throws -> EnumCaseDeclSyntax {
+    private static func generateEnumCaseDecl(for function: TrackedFunction) -> EnumCaseDeclSyntax {
         if function.parameters.isEmpty {
             let enumCaseDecl = EnumCaseDeclSyntax {
                 EnumCaseElementSyntax(name: .identifier(function.name))
@@ -594,26 +644,192 @@ public struct ScaffoldableMacro: MemberMacro {
     }
     
     private static func generateDestinationInit(for function: TrackedFunction, functionCall: String) -> String {
-        switch function.returnType {
-        case .someView:
-            return ".init(\(functionCall), meta: self.meta, parent: instance)"
-        case .anyCoordinatable:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .coordinatableViewTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .viewViewTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .viewTabRoleTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .coordinatableTabRoleTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .viewViewTabRoleTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .coordinatableViewTabRoleTuple:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
-        case .void, .other:
-            return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
+        // A typed tab returns its concrete child inside a tuple, which doesn't
+        // convert to the stored `any Coordinatable` element on its own.
+        if function.childType != nil, function.returnType.isTupleType {
+            let rest = function.returnType == .coordinatableViewTabRoleTuple ? ", __scaffoldingRoute.1, __scaffoldingRoute.2" : ", __scaffoldingRoute.1"
+            return """
+            .init({ [unowned instance] in
+                let __scaffoldingRoute = \(functionCall)
+                return (__scaffoldingRoute.0 as any Scaffolding.Coordinatable\(rest))
+            }, meta: self.meta, parent: instance)
+            """
         }
+        // A view route passes its view; every other shape passes a factory.
+        if function.returnType == .someView {
+            return ".init(\(functionCall), meta: self.meta, parent: instance)"
+        }
+        return ".init({ [unowned instance] in \(functionCall) }, meta: self.meta, parent: instance)"
+    }
+
+    /// Typed tokens and overloads for `@Route` functions.
+    ///
+    /// `Destinations` stays the single stored route type. Each typed route
+    /// also gets a static member on `ChildRoute` whose result names the child,
+    /// so `.settings` can resolve to a token that carries the child type. The
+    /// overloads are a fixed set of generic shims per coordinator kind. The
+    /// library marks its `Destinations` overloads `@_disfavoredOverload`, so a
+    /// shim wins for the same leading-dot spelling whenever the route has a token.
+    ///
+    /// Routes inside `#if` or with `@available` keep their enum case but get no
+    /// typed token, and tokens take no default arguments.
+    private static func generateTypedRouteMembers(
+        for functions: [TrackedFunction],
+        coordinatableType: CoordinatableType,
+        accessModifier: String
+    ) -> [DeclSyntax] {
+        let typed = functions.filter {
+            $0.childType != nil && $0.branches.isEmpty && $0.availabilityAttributes.isEmpty
+        }
+        guard !typed.isEmpty else { return [] }
+
+        let tokens = typed.map { function -> String in
+            let child = function.childType!
+            let documentation = generateDocumentationTrivia(for: function).description
+            guard !function.parameters.isEmpty else {
+                return "\(documentation)\(accessModifier)static var \(function.name): ChildRoute<\(child)> { .init(destination: .\(function.name)) }"
+            }
+            let arguments = function.parameters.enumerated().map { index, parameter in
+                "\(parameter.label ?? "_") __scaffoldingArgument\(index): \(parameter.isFunction ? "@escaping " : "")\(parameter.type)"
+            }.joined(separator: ", ")
+            let values = function.parameters.enumerated().map { index, parameter in
+                (parameter.label.map { $0.replacingOccurrences(of: "`", with: "") + ": " } ?? "") + "__scaffoldingArgument\(index)"
+            }.joined(separator: ", ")
+            return """
+            \(documentation)\(accessModifier)static func \(function.name)(\(arguments)) -> ChildRoute<\(child)> {
+                .init(destination: .\(function.name)(\(values)))
+            }
+            """
+        }.joined(separator: "\n")
+
+        var members = [DeclSyntax(stringLiteral: """
+            /// A route of this coordinator that builds a `__Child` coordinator.
+            ///
+            /// You don't name this type. Write the route with a leading dot, as
+            /// with `Destinations`, and the call returns the child's concrete type.
+            \(accessModifier)struct ChildRoute<__Child> {
+                let destination: Destinations
+                \(tokens)
+            }
+            """)]
+
+        // Flows and tabs also address a route by case alone, without its payload.
+        let usesMeta = coordinatableType == .flow || coordinatableType == .tab
+        if usesMeta {
+            let metaTokens = typed.map {
+                "\(accessModifier)static var \($0.name): ChildRouteMeta<\($0.childType!)> { .init(meta: .\($0.name)) }"
+            }.joined(separator: "\n")
+            members.append(DeclSyntax(stringLiteral: """
+                /// The case of a route that builds a `__Child` coordinator, without its payload.
+                \(accessModifier)struct ChildRouteMeta<__Child> {
+                    let meta: Destinations.Meta
+                    \(metaTokens)
+                }
+                """))
+        }
+
+        // A fixed set of generic shims per coordinator kind, however many typed routes there are.
+        let child = "__Child"
+        let generic = "<\(child): Scaffolding.Coordinatable>"
+        let genericResult = "<\(child): Scaffolding.Coordinatable, __Result>"
+        let waiter = "(coordinator: \(child)?, result: @MainActor () async -> __Result?)"
+        let policy = "policy: Scaffolding.RoutePolicy = .always"
+        var shims: [String] = []
+        if coordinatableType == .flow {
+            shims.append("""
+            /// Pushes the route and returns the child, or `nil` when the request is skipped.
+            @discardableResult
+            \(accessModifier)func route\(generic)(to typedRoute: ChildRoute<\(child)>, \(policy)) -> \(child)? {
+                self._route(to: typedRoute.destination, policy: policy, expecting: \(child).self)
+            }
+            """)
+            shims.append("""
+            /// Pushes the route and returns the child with a closure that awaits its result.
+            /// Bind it to a tuple; a plain `await` picks the suspending form instead.
+            \(accessModifier)func route\(genericResult)(to typedRoute: ChildRoute<\(child)>, \(policy), awaiting resultType: __Result.Type) -> \(waiter) {
+                self._route(to: typedRoute.destination, policy: policy, expecting: \(child).self, awaiting: resultType)
+            }
+            """)
+            shims += ["popToFirst", "popToLast"].map { name in
+                """
+                /// Pops to the route and returns its child, or `nil` when the stack doesn't hold it.
+                @discardableResult
+                \(accessModifier)func \(name)\(generic)(_ typedRoute: ChildRouteMeta<\(child)>) -> \(child)? {
+                    self._\(name)(typedRoute.meta, expecting: \(child).self)
+                }
+                """
+            }
+        }
+        if coordinatableType == .flow || coordinatableType == .root {
+            shims.append("""
+            /// Replaces the root and returns the child, or `nil` when the route is unavailable.
+            @discardableResult
+            \(accessModifier)func setRoot\(generic)(_ typedRoute: ChildRoute<\(child)>, animation: Scaffolding._NavigationAnimation? = nil) -> \(child)? {
+                self._setRoot(typedRoute.destination, animation: animation, expecting: \(child).self)
+            }
+            """)
+        }
+        if coordinatableType == .tab {
+            shims += ["selectFirstTab", "selectLastTab"].map { name in
+                """
+                /// Selects the tab and returns its child, or `nil` when no tab has that route.
+                @discardableResult
+                \(accessModifier)func \(name)\(generic)(_ typedRoute: ChildRouteMeta<\(child)>) -> \(child)? {
+                    self._\(name)(typedRoute.meta, expecting: \(child).self)
+                }
+                """
+            }
+            shims.append("""
+            /// Appends the tab and returns its child, or `nil` when the route is unavailable.
+            @discardableResult
+            \(accessModifier)func appendTab\(generic)(_ typedRoute: ChildRoute<\(child)>) -> \(child)? {
+                self._appendTab(typedRoute.destination, expecting: \(child).self)
+            }
+            """)
+            shims.append("""
+            /// Inserts the tab and returns its child, or `nil` when the route is unavailable.
+            @discardableResult
+            \(accessModifier)func insertTab\(generic)(_ typedRoute: ChildRoute<\(child)>, at index: Int) -> \(child)? {
+                self._insertTab(typedRoute.destination, at: index, expecting: \(child).self)
+            }
+            """)
+        }
+        if coordinatableType == .split {
+            shims += ["setSidebar", "setContent", "setDetail"].map { name in
+                """
+                /// Replaces the column and returns the child, or `nil` when the request is skipped.
+                @discardableResult
+                \(accessModifier)func \(name)\(generic)(_ typedRoute: ChildRoute<\(child)>, \(policy)) -> \(child)? {
+                    self._\(name)(typedRoute.destination, policy: policy, expecting: \(child).self)
+                }
+                """
+            }
+        }
+        shims.append("""
+        /// Presents the route and returns the child, or `nil` when the request is skipped.
+        @discardableResult
+        \(accessModifier)func present\(generic)(
+            _ typedRoute: ChildRoute<\(child)>,
+            as type: Scaffolding.ModalPresentationType = .sheet,
+            \(policy)
+        ) -> \(child)? {
+            self._present(typedRoute.destination, as: type, policy: policy, expecting: \(child).self)
+        }
+        """)
+        shims.append("""
+        /// Presents the route and returns the child with a closure that awaits its result.
+        /// Bind it to a tuple; a plain `await` picks the suspending form instead.
+        \(accessModifier)func present\(genericResult)(
+            _ typedRoute: ChildRoute<\(child)>,
+            as type: Scaffolding.ModalPresentationType = .sheet,
+            \(policy),
+            awaiting resultType: __Result.Type
+        ) -> \(waiter) {
+            self._present(typedRoute.destination, as: type, policy: policy, expecting: \(child).self, awaiting: resultType)
+        }
+        """)
+        members += shims.map { DeclSyntax(stringLiteral: $0) }
+        return members
     }
 }
 
@@ -638,12 +854,14 @@ enum ReturnTypeInfo {
     case void
     case someView
     case anyCoordinatable
-    case coordinatableViewTuple      // (any Coordinatable, some View)
+    /// A concrete coordinator type returned by a route (a typed route).
+    case concreteChild
+    case coordinatableViewTuple      // (Child, some View); Child is any Coordinatable or a concrete type
     case viewViewTuple               // (some View, some View)
     case viewTabRoleTuple            // (some View, TabRole)
-    case coordinatableTabRoleTuple   // (any Coordinatable, TabRole)
+    case coordinatableTabRoleTuple   // (Child, TabRole)
     case viewViewTabRoleTuple        // (some View, some View, TabRole)
-    case coordinatableViewTabRoleTuple // (any Coordinatable, some View, TabRole)
+    case coordinatableViewTabRoleTuple // (Child, some View, TabRole)
     case other
     
     var isTupleType: Bool {
@@ -657,6 +875,16 @@ enum ReturnTypeInfo {
         }
     }
     
+    var hasTabLabel: Bool {
+        switch self {
+        case .coordinatableViewTuple, .viewViewTuple,
+             .viewViewTabRoleTuple, .coordinatableViewTabRoleTuple:
+            return true
+        default:
+            return false
+        }
+    }
+
     var hasTabRole: Bool {
         switch self {
         case .viewTabRoleTuple, .coordinatableTabRoleTuple,
@@ -672,16 +900,20 @@ struct TrackedFunction {
     let name: String
     let parameters: [Parameter]
     let returnType: ReturnTypeInfo
+    /// The concrete child a typed route names — the return type, or the first
+    /// element of a tab tuple — or `nil` for a view or `any Coordinatable` route.
+    let childType: String?
     let originalFunction: FunctionDeclSyntax
     let branches: [ConditionalBranch]
     
-    init(function: FunctionDeclSyntax, returnType: ReturnTypeInfo, branches: [ConditionalBranch], typeContext: RouteTypeContext) throws {
+    init(function: FunctionDeclSyntax, returnType: ReturnTypeInfo, childType: String? = nil, branches: [ConditionalBranch], typeContext: RouteTypeContext) {
         self.branches = branches
+        self.childType = childType
         self.name = "`" + function.name.text.replacingOccurrences(of: "`", with: "") + "`"
         self.returnType = returnType
         self.originalFunction = function
-        self.parameters = try function.signature.parameterClause.parameters.enumerated().map { index, param in
-            try Parameter(from: param, typeContext: typeContext, branches: branches, alias: "\(function.name.text.replacingOccurrences(of: "`", with: ""))_\(index)")
+        self.parameters = function.signature.parameterClause.parameters.enumerated().map { index, param in
+            Parameter(from: param, typeContext: typeContext, branches: branches, alias: "\(function.name.text.replacingOccurrences(of: "`", with: ""))_\(index)")
         }
     }
 }
@@ -860,7 +1092,7 @@ struct Parameter {
         return String(type.dropLast(scopedAlias.count)) + "__default_" + scopedAlias
     }
     
-    init(from param: FunctionParameterSyntax, typeContext: RouteTypeContext, branches: [ConditionalBranch], alias: String) throws {
+    init(from param: FunctionParameterSyntax, typeContext: RouteTypeContext, branches: [ConditionalBranch], alias: String) {
         // Handle parameter labels
         if param.firstName.text != "_" {
             self.label = "`" + param.firstName.text.replacingOccurrences(of: "`", with: "") + "`"
@@ -912,8 +1144,6 @@ enum ScaffoldingMacroError: Error, CustomStringConvertible {
     case onlyApplicableToClass
     case mustConformToCoordinatable
     case booleanLiteralRequired(String)
-    case invalidParameter
-    case codeGenerationFailed
     
     var description: String {
         switch self {
@@ -923,17 +1153,13 @@ enum ScaffoldingMacroError: Error, CustomStringConvertible {
             return "@Scaffoldable can only be applied to classes that conform to FlowCoordinatable, TabCoordinatable, RootCoordinatable, or SplitCoordinatable"
         case .booleanLiteralRequired(let name):
             return "@Scaffoldable requires a literal true or false for \(name)."
-        case .invalidParameter:
-            return "Invalid function parameter"
-        case .codeGenerationFailed:
-            return "Failed to generate extension code"
         }
     }
 }
 
 struct ScaffoldingMacroWarning: DiagnosticMessage {
     static let tupleIgnoredInNonTabCoordinatable = ScaffoldingMacroWarning(
-        message: "Second view in tuple return type will be ignored in non-TabCoordinatable classes",
+        message: "A tab label in a tuple return type is ignored outside a TabCoordinatable; return only the content.",
         severity: .warning
     )
     
