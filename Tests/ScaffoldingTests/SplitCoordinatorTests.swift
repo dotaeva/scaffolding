@@ -21,9 +21,9 @@ final class MacroSplitCoordinator: @MainActor SplitCoordinatable {
         detail: .placeholder
     )
 
-    func sidebar() -> some View { EmptyView() }
-    func placeholder() -> some View { EmptyView() }
-    func planetFlow() -> any Coordinatable { MacroCodableCoordinator() }
+    @Route func sidebar() -> some View { EmptyView() }
+    @Route func placeholder() -> some View { EmptyView() }
+    @Route func planetFlow() -> any Coordinatable { MacroCodableCoordinator() }
 
     // Void return type — never tracked by the macro.
     func selectPlanets() {
@@ -59,7 +59,7 @@ struct SplitColumnTests {
     func sidebarCanBeCoordinator() {
         let split = LibrarySplitCoordinator().activated()
 
-        let flow = split.setSidebar(.sidebarFlow, expecting: HomeFlowCoordinator.self)
+        let flow = split._setSidebar(.sidebarFlow, expecting: HomeFlowCoordinator.self)
         flow?.route(to: .settings)
 
         #expect(split.sidebarDestination == .sidebarFlow)
@@ -74,7 +74,7 @@ struct SplitColumnTests {
     func setDetailReplaces() {
         let split = LibrarySplitCoordinator().activated()
 
-        let flow = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let flow = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
 
         #expect(flow != nil)
         #expect(split.detailDestination == .planet)
@@ -96,7 +96,7 @@ struct SplitColumnTests {
     func distinctPolicyKeepsDetail() {
         let split = LibrarySplitCoordinator().activated()
 
-        let first = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let first = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
         first?.route(to: .subDetail)
 
         split.setDetail(.planet, policy: .distinct)
@@ -110,8 +110,8 @@ struct SplitColumnTests {
     func alwaysPolicyRebuildsDetail() {
         let split = LibrarySplitCoordinator().activated()
 
-        let first = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
-        let second = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let first = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let second = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
 
         #expect(first !== second)
     }
@@ -149,20 +149,6 @@ struct SplitColumnTests {
         split.setContent(.placeholder)
 
         #expect(split.contentDestination == .placeholder)
-    }
-
-    @Test("setDetail typed closure fires with the resolved child")
-    func typedClosureFires() {
-        let split = LibrarySplitCoordinator().activated()
-        var received: DetailFlowCoordinator?
-
-        split.setDetail(.planet) { (flow: DetailFlowCoordinator) in
-            received = flow
-            flow.route(to: .subDetail)
-        }
-
-        #expect(received != nil)
-        #expect(split.hierarchyContains(DetailFlowCoordinator.self, .subDetail, as: .push))
     }
 
     @Test("column visibility round-trips through the coordinator")
@@ -213,20 +199,23 @@ struct SplitColumnTests {
 @Suite("Split coordinator modals")
 struct SplitModalTests {
 
-    @Test("present and presenter-side dismissal fire onDismiss once")
-    func presentAndDismissModal() {
+    @Test("present and presenter-side dismissal resolve it once")
+    func presentAndDismissModal() async {
         let split = LibrarySplitCoordinator().activated()
         var dismissCount = 0
 
-        split.present(.settings, onDismiss: { dismissCount += 1 })
+        split.present(.settings, whenDismissed: { dismissCount += 1 })
+        await settle()
         #expect(split.isPresentingModal)
 
         split.dismissModal()
+        await settle()
         #expect(!split.isPresentingModal)
         #expect(dismissCount == 1)
 
         // No modal left — a second call is a safe no-op.
         split.dismissModal()
+        await settle()
         #expect(dismissCount == 1)
     }
 
@@ -234,7 +223,7 @@ struct SplitModalTests {
     func modalChildDismissesItself() {
         let split = LibrarySplitCoordinator().activated()
 
-        let presented = split.present(.settings, expecting: LeafFlowCoordinator.self)
+        let presented = split._present(.settings, expecting: LeafFlowCoordinator.self)
         #expect(split.isPresentingModal)
 
         presented?.dismissCoordinator()
@@ -245,7 +234,7 @@ struct SplitModalTests {
     func columnChildCannotDismiss() {
         let split = LibrarySplitCoordinator().activated()
 
-        let flow = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let flow = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
         flow?.dismissCoordinator()
 
         #expect(split.detailDestination == .planet)
@@ -320,7 +309,7 @@ struct SplitHierarchyTests {
     func columnChildOrientation() {
         let split = LibrarySplitCoordinator().activated()
 
-        let flow = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let flow = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
 
         #expect(flow?.routeType == .root)
         #expect(flow?.ancestor(ofType: LibrarySplitCoordinator.self) === split)
@@ -331,7 +320,7 @@ struct SplitHierarchyTests {
     func modalChildOrientation() {
         let split = LibrarySplitCoordinator().activated()
 
-        let presented = split.present(.settings, expecting: LeafFlowCoordinator.self)
+        let presented = split._present(.settings, expecting: LeafFlowCoordinator.self)
 
         #expect(presented?.routeType == .sheet)
     }
@@ -340,7 +329,7 @@ struct SplitHierarchyTests {
     func columnChildOwnsItsNavigationLayer() {
         let split = LibrarySplitCoordinator().activated()
 
-        let flow = split.setDetail(.planet, expecting: DetailFlowCoordinator.self)
+        let flow = split._setDetail(.planet, expecting: DetailFlowCoordinator.self)
 
         #expect(flow?.hasLayerNavigationCoordinatable == false)
     }
@@ -367,13 +356,13 @@ struct SplitMacroTests {
         let split = MacroSplitCoordinator().activated()
         split.setColumnVisibility(.detailOnly)
 
-        let flow = split.setDetail(.planetFlow, expecting: MacroCodableCoordinator.self)
+        let flow = split._setDetail(.planetFlow, expecting: MacroCodableCoordinator.self)
         flow?.route(to: .detail(id: 7))
 
         let data = try split.captureNavigationState()
 
         let restored = MacroSplitCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.detailDestination == .planetFlow)
         #expect(restored.columnVisibility == .detailOnly)
@@ -390,7 +379,7 @@ struct SplitMacroTests {
 
         let restored = MacroSplitCoordinator().activated()
         let before = restored.anySplitColumns.detail?.id
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.anySplitColumns.detail?.id == before)
         #expect(restored.detailDestination == .placeholder)

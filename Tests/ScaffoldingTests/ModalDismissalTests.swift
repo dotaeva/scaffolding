@@ -16,15 +16,17 @@ import SwiftUI
 @Suite("RootCoordinatable.dismissModal")
 struct RootModalDismissalTests {
 
-    @Test("dismissModal removes the presented modal and fires onDismiss once")
-    func dismissPresentedModal() {
+    @Test("dismissModal removes the presented modal and resolves it once")
+    func dismissPresentedModal() async {
         let app = AppRootCoordinator()
         var dismissCount = 0
 
-        app.present(.login, onDismiss: { dismissCount += 1 })
+        app.present(.login, whenDismissed: { dismissCount += 1 })
+        await settle()
         #expect(app.anyRoot.modals.count == 1)
 
         app.dismissModal()
+        await settle()
         #expect(app.anyRoot.modals.isEmpty)
         #expect(dismissCount == 1)
     }
@@ -38,34 +40,38 @@ struct RootModalDismissalTests {
     }
 
     @Test("dismissModal removes the most recently presented modal first")
-    func dismissIsLastInFirstOut() {
+    func dismissIsLastInFirstOut() async {
         let app = AppRootCoordinator()
         var firstDismissed = false
         var secondDismissed = false
 
-        app.present(.login, onDismiss: { firstDismissed = true })
-        app.present(.main, onDismiss: { secondDismissed = true })
+        app.present(.login, whenDismissed: { firstDismissed = true })
+        app.present(.main, whenDismissed: { secondDismissed = true })
+        await settle()
         #expect(app.anyRoot.modals.count == 2)
 
         app.dismissModal()
+        await settle()
         #expect(app.anyRoot.modals.count == 1)
         #expect(secondDismissed)
         #expect(!firstDismissed)
 
         app.dismissModal()
+        await settle()
         #expect(app.anyRoot.modals.isEmpty)
         #expect(firstDismissed)
     }
 
-    @Test("onDismiss does not fire twice when the modal was already resolved")
-    func dismissalResolvesOnce() {
+    @Test("dismissal does not resolve twice when the modal was already resolved")
+    func dismissalResolvesOnce() async {
         let app = AppRootCoordinator()
         var dismissCount = 0
 
-        app.present(.login, onDismiss: { dismissCount += 1 })
+        app.present(.login, whenDismissed: { dismissCount += 1 })
         app.anyRoot.modals.last?.resolveDismissal()
 
         app.dismissModal()
+        await settle()
         #expect(app.anyRoot.modals.isEmpty)
         #expect(dismissCount == 1)
     }
@@ -77,15 +83,17 @@ struct RootModalDismissalTests {
 @Suite("TabCoordinatable.dismissModal")
 struct TabModalDismissalTests {
 
-    @Test("dismissModal removes the presented modal and fires onDismiss once")
-    func dismissPresentedModal() {
+    @Test("dismissModal removes the presented modal and resolves it once")
+    func dismissPresentedModal() async {
         let tabs = MainTabCoordinator()
         var dismissCount = 0
 
-        tabs.present(.settings, as: .fullScreenCover, onDismiss: { dismissCount += 1 })
+        tabs.present(.settings, as: .fullScreenCover, whenDismissed: { dismissCount += 1 })
+        await settle()
         #expect(tabs.anyTabItems.modals.count == 1)
 
         tabs.dismissModal()
+        await settle()
         #expect(tabs.anyTabItems.modals.isEmpty)
         #expect(dismissCount == 1)
     }
@@ -119,15 +127,17 @@ struct TabModalDismissalTests {
 @Suite("FlowCoordinatable.dismissModal")
 struct FlowModalDismissalTests {
 
-    @Test("dismissModal removes the presented modal and fires onDismiss once")
-    func dismissPresentedModal() {
+    @Test("dismissModal removes the presented modal and resolves it once")
+    func dismissPresentedModal() async {
         let flow = HomeFlowCoordinator()
         var dismissCount = 0
 
-        flow.present(.sheetFlow, onDismiss: { dismissCount += 1 })
+        flow.present(.sheetFlow, whenDismissed: { dismissCount += 1 })
+        await settle()
         #expect(flow.anyStack.destinations.count == 1)
 
         flow.dismissModal()
+        await settle()
         #expect(flow.anyStack.destinations.isEmpty)
         #expect(dismissCount == 1)
     }
@@ -165,19 +175,21 @@ struct FlowModalDismissalTests {
     }
 
     @Test("dismissModal removes the most recently presented modal first")
-    func dismissIsLastInFirstOut() {
+    func dismissIsLastInFirstOut() async {
         let flow = HomeFlowCoordinator()
         var sheetDismissed = false
         var coverDismissed = false
 
-        flow.present(.sheetFlow, as: .sheet, onDismiss: { sheetDismissed = true })
-        flow.present(.detail, as: .fullScreenCover, onDismiss: { coverDismissed = true })
+        flow.present(.sheetFlow, as: .sheet, whenDismissed: { sheetDismissed = true })
+        flow.present(.detail, as: .fullScreenCover, whenDismissed: { coverDismissed = true })
 
         flow.dismissModal()
+        await settle()
         #expect(coverDismissed)
         #expect(!sheetDismissed)
 
         flow.dismissModal()
+        await settle()
         #expect(sheetDismissed)
         #expect(flow.anyStack.destinations.isEmpty)
     }

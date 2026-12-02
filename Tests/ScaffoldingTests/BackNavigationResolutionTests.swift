@@ -28,74 +28,78 @@ struct BackNavigationResolutionTests {
         flow.bindingStack(for: .push).wrappedValue = remaining
     }
 
-    @Test("onDismiss fires when the back button pops the destination")
-    func onDismissFiresOnBackButton() {
+    @Test("dismissal resolves when the back button pops the destination")
+    func dismissalResolvesOnBackButton() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissals = 0
 
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
+        await settle()
         #expect(flow.anyStack.destinations.count == 1)
 
         popViaBackButton(flow)
 
+        await settle()
         #expect(flow.anyStack.destinations.isEmpty)
         #expect(dismissals == 1)
     }
 
-    @Test("routeAndWait resumes when the back button pops the destination")
-    func routeAndWaitResumesOnBackButton() async {
+    @Test("route(awaiting:) resumes when the back button pops the destination")
+    func awaitedRouteResumesOnBackButton() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
         let resumed = await finishesPromptly {
-            let waiter = Task { await flow.routeAndWait(to: .settings) }
+            let waiter = Task { _ = await flow.route(to: .settings, awaiting: Void.self) }
             while flow.anyStack.destinations.isEmpty { await Task.yield() }
 
             popViaBackButton(flow)
             await waiter.value
         }
 
-        #expect(resumed, "routeAndWait never resumed after a back-button pop")
+        #expect(resumed, "route(awaiting:) never resumed after a back-button pop")
         #expect(flow.anyStack.destinations.isEmpty)
     }
 
     @Test("every destination the back gesture removes is resolved")
-    func multiLevelPopResolvesAll() {
+    func multiLevelPopResolvesAll() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissals = 0
 
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
 
         // A path written all the way back to the root — what popToRoot's
         // UI equivalent (a long-press on the back button) produces.
         popViaBackButton(flow)
 
+        await settle()
         #expect(flow.anyStack.destinations.isEmpty)
         #expect(dismissals == 3)
     }
 
     @Test("a partial back navigation resolves only what it removed")
-    func partialPopResolvesOnlyRemoved() {
+    func partialPopResolvesOnlyRemoved() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissals = 0
 
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
 
         let kept = [flow.anyStack.destinations[0]]
         popViaBackButton(flow, to: kept)
 
+        await settle()
         #expect(flow.anyStack.destinations.count == 1)
         #expect(dismissals == 1)
     }
 
     @Test("popping a child coordinator resolves what it had pushed")
-    func droppedChildResolvesItsOwnStack() {
+    func droppedChildResolvesItsOwnStack() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var childDismissals = 0
@@ -105,28 +109,30 @@ struct BackNavigationResolutionTests {
         flow.route(to: .detail)
         let child = flow.anyStack.destinations[0].coordinatable as? DetailFlowCoordinator
         #expect(child != nil)
-        child?.route(to: .subDetail, onDismiss: { childDismissals += 1 })
+        child?.route(to: .subDetail, whenDismissed: { childDismissals += 1 })
 
         // Back all the way out: the child goes, and everything it pushed
         // goes with it.
         popViaBackButton(flow)
 
+        await settle()
         #expect(flow.anyStack.destinations.isEmpty)
         #expect(childDismissals == 1)
     }
 
     @Test("a back-button pop after a programmatic pop does not double-resolve")
-    func resolutionStaysSingleShot() {
+    func resolutionStaysSingleShot() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissals = 0
 
-        flow.route(to: .settings, onDismiss: { dismissals += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissals += 1 })
         flow.pop()
 
         // SwiftUI still writes the shorter path afterwards.
         popViaBackButton(flow)
 
+        await settle()
         #expect(dismissals == 1)
     }
 }

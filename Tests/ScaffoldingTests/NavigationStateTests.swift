@@ -197,7 +197,7 @@ struct FlowNavigationStateTests {
         let data = try flow.captureNavigationState()
 
         let restored = CodableFlowCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.anyStack.destinations.count == 3)
         #expect(restored.depth == 2)
@@ -220,7 +220,7 @@ struct FlowNavigationStateTests {
         let data = try flow.captureNavigationState()
 
         let restored = CodableFlowCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         let restoredChild = try #require(restored.anyStack.destinations.first?.coordinatable as? CodableLeafCoordinator)
         #expect(restoredChild.anyStack.destinations.count == 1)
@@ -248,7 +248,7 @@ struct FlowNavigationStateTests {
         // just verifying the top-level shape survives.
         let data = try flow.captureNavigationState()
         let restored = CodableFlowCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
         #expect(restored.depth == 1)
     }
 }
@@ -273,7 +273,7 @@ struct TreeNavigationStateTests {
         let data = try tabs.captureNavigationState()
 
         let restored = CodableTabCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         let restoredItems = restored.anyTabItems
         #expect(restoredItems.tabs.count == 2)
@@ -300,7 +300,7 @@ struct TreeNavigationStateTests {
         let data = try app.captureNavigationState()
 
         let restored = CodableAppCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.isRoot(.main))
         let restoredTabs = try #require(restored.anyRoot.root?.coordinatable as? CodableTabCoordinator)
@@ -317,7 +317,7 @@ struct TreeNavigationStateTests {
         let data = try app.captureNavigationState()
 
         let restored = CodableAppCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.anyRoot.modals.count == 1)
         #expect(restored.anyRoot.modals.first?.pushType == .fullScreenCover)

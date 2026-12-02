@@ -23,9 +23,9 @@ public final class ConditionalAliasCoordinator: FlowCoordinatable {
     #endif
 
     public var stack = FlowStack<ConditionalAliasCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
-    func detail(callback: Callback = { 1 }) -> some View { EmptyView() }
-    func record(id: Int = 1, payload: Payload) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(callback: Callback = { 1 }) -> some View { EmptyView() }
+    @Route func record(id: Int = 1, payload: Payload) -> some View { EmptyView() }
 }
 
 @MainActor func checkConditionalAliases() {

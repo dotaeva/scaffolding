@@ -20,9 +20,9 @@ private final class ConditionalAliasFlow: FlowCoordinatable {
     typealias Callback = Handler
 
     var stack = FlowStack<ConditionalAliasFlow>(root: .home)
-    func home() -> some View { EmptyView() }
-    func detail(callback: Callback = { 1 }) -> some View { EmptyView() }
-    func required(id: Int = 1, callback: ConditionalAliasFlow.Handler) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(callback: Callback = { 1 }) -> some View { EmptyView() }
+    @Route func required(id: Int = 1, callback: ConditionalAliasFlow.Handler) -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -34,8 +34,8 @@ private final class ConditionalValueFlow: FlowCoordinatable {
     #endif
 
     var stack = FlowStack<ConditionalValueFlow>(root: .home)
-    func home() -> some View { EmptyView() }
-    func detail(id: Int = 1, payload: Payload) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int = 1, payload: Payload) -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -44,8 +44,8 @@ private final class OuterAliasFlow: FlowCoordinatable {
     typealias PlatformPayload = () -> Int
     #endif
     var stack = FlowStack<OuterAliasFlow>(root: .home)
-    func home() -> some View { EmptyView() }
-    func detail(id: Int = 1, payload: PlatformPayload) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int = 1, payload: PlatformPayload) -> some View { EmptyView() }
 }
 
 @MainActor @Suite("Conditional route aliases")

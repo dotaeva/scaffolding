@@ -2,9 +2,9 @@ import SwiftUI
 import Observation
 import Scaffolding
 
-@MainActor @Observable @Scaffoldable(injectsCoordinator: false)
+@MainActor @Observable @Scaffoldable
 package final class FeatureCoordinator: FlowCoordinatable {
     package var stack = FlowStack<FeatureCoordinator>(root: .home)
     package init() {}
-    func home() -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
 }

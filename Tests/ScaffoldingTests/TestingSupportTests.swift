@@ -90,9 +90,8 @@ struct HierarchySnapshotTests {
         let second = tabs.debugHierarchy()
 
         #expect(first == second)
-        // Tab children are resolved by TabItems.setup, so they are already
-        // created here; a node reports `hasCoordinator` either way and only
-        // fills in `coordinator` once one exists.
+        // Tab children are created by TabItems.setup, so every tab node
+        // carries its coordinator here.
         let allTabsBacked = tabs.hierarchySnapshot().allSatisfy { $0.hasCoordinator }
         #expect(allTabsBacked)
     }
@@ -211,10 +210,10 @@ struct WaitUntilTests {
     func resolvesAwaitedPresentation() async {
         let flow = HomeFlowCoordinator().activated()
 
-        let waiting = Task { await flow.presentAndWait(.sheetFlow) }
+        let waiting = Task { _ = await flow.present(.sheetFlow, awaiting: Void.self) }
         await waitUntil { flow.isPresentingModal }
 
-        // The child exists even though presentAndWait handed nothing back.
+        // The child exists even though present(awaiting:) handed nothing back.
         #expect(flow.descendant(ofType: LeafFlowCoordinator.self) != nil)
 
         flow.dismissModal()

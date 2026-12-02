@@ -1,8 +1,8 @@
 //
-//  QOLTests.swift
+//  CoordinatorQueryTests.swift
 //  ScaffoldingTests
 //
-//  Tests for stack introspection, pop(count:), replaceLast, dismissAllModals,
+//  Tests for stack introspection, pop(count:), dismissAllModals,
 //  RoutePolicy, seeded paths, sheet configuration, tab badges, expecting:
 //  overloads, debugHierarchy, and hierarchy orientation.
 //
@@ -127,22 +127,23 @@ struct IntrospectionTests {
     }
 }
 
-// MARK: - pop(count:) and replaceLast
+// MARK: - pop(count:)
 
 @MainActor
-@Suite("pop(count:) and replaceLast")
-struct PopAndReplaceTests {
+@Suite("pop(count:)")
+struct PopCountTests {
 
-    @Test("pop(count:) removes exactly count destinations and fires onDismiss")
-    func popCount() {
+    @Test("pop(count:) removes exactly count destinations and resolves each")
+    func popCount() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissed = 0
-        flow.route(to: .settings, onDismiss: { dismissed += 1 })
-        flow.route(to: .settings, onDismiss: { dismissed += 1 })
-        flow.route(to: .settings, onDismiss: { dismissed += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissed += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissed += 1 })
+        flow.route(to: .settings, whenDismissed: { dismissed += 1 })
 
         flow.pop(2)
+        await settle()
         #expect(flow.anyStack.destinations.count == 1)
         #expect(dismissed == 2)
     }
@@ -160,46 +161,6 @@ struct PopAndReplaceTests {
         flow.pop(1) // already empty — must be a no-op
         #expect(flow.anyStack.root != nil)
     }
-
-    @Test("replaceLast swaps the top push and resolves the replaced destination")
-    func replaceLast() {
-        let flow = HomeFlowCoordinator()
-        _ = flow.anyStack
-        var replacedDismissed = false
-        flow.route(to: .settings)
-        flow.route(to: .detail, onDismiss: { replacedDismissed = true })
-
-        flow.replaceLast(with: .settings)
-
-        #expect(flow.anyStack.destinations.count == 2)
-        #expect(flow.topDestination == .settings)
-        #expect(replacedDismissed)
-    }
-
-    @Test("replaceLast on an empty stack pushes instead")
-    func replaceLastFallsBackToPush() {
-        let flow = HomeFlowCoordinator()
-        _ = flow.anyStack
-
-        flow.replaceLast(with: .settings)
-
-        #expect(flow.anyStack.destinations.count == 1)
-        #expect(flow.topDestination == .settings)
-        #expect(flow.anyStack.root != nil)
-    }
-
-    @Test("replaceLast replaces the top push even under a presented modal")
-    func replaceLastIgnoresModals() {
-        let flow = HomeFlowCoordinator()
-        _ = flow.anyStack
-        flow.route(to: .detail)
-        flow.present(.sheetFlow)
-
-        flow.replaceLast(with: .settings)
-
-        #expect(flow.topDestination == .settings)
-        #expect(flow.isPresentingModal)
-    }
 }
 
 // MARK: - dismissAllModals
@@ -208,31 +169,33 @@ struct PopAndReplaceTests {
 @Suite("dismissAllModals")
 struct DismissAllModalsTests {
 
-    @Test("flow: removes every modal, keeps pushes, fires each onDismiss once")
-    func flowDismissAll() {
+    @Test("flow: removes every modal, keeps pushes, resolves each once")
+    func flowDismissAll() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissed = 0
         flow.route(to: .settings)
-        flow.present(.sheetFlow, onDismiss: { dismissed += 1 })
-        flow.present(.detail, as: .fullScreenCover, onDismiss: { dismissed += 1 })
+        flow.present(.sheetFlow, whenDismissed: { dismissed += 1 })
+        flow.present(.detail, as: .fullScreenCover, whenDismissed: { dismissed += 1 })
 
         flow.dismissAllModals()
 
+        await settle()
         #expect(!flow.isPresentingModal)
         #expect(flow.depth == 1)
         #expect(dismissed == 2)
     }
 
     @Test("root: clears the modal container")
-    func rootDismissAll() {
+    func rootDismissAll() async {
         let app = AppRootCoordinator()
         var dismissed = 0
-        app.present(.login, onDismiss: { dismissed += 1 })
-        app.present(.main, onDismiss: { dismissed += 1 })
+        app.present(.login, whenDismissed: { dismissed += 1 })
+        app.present(.main, whenDismissed: { dismissed += 1 })
 
         app.dismissAllModals()
 
+        await settle()
         #expect(app.anyRoot.modals.isEmpty)
         #expect(dismissed == 2)
     }
@@ -344,50 +307,6 @@ struct SeededPathTests {
         let flow = SeededFlowCoordinator(pushing: [])
         _ = flow.anyStack
         #expect(flow.depth == 0)
-    }
-}
-
-// MARK: - Deprecated sheet configuration compatibility
-
-@MainActor
-@Suite("Deprecated presenter-side sheet configuration compatibility")
-struct SheetConfigurationTests {
-
-    @Test("configured sheet carries detents and dismissal settings")
-    func configuredSheet() {
-        let flow = HomeFlowCoordinator()
-        _ = flow.anyStack
-        flow.present(.sheetFlow, as: .sheet(
-            detents: [.medium, .large],
-            dragIndicator: .visible,
-            interactiveDismissDisabled: true
-        ))
-
-        let config = flow.anyStack.destinations.first?.modalConfiguration
-        #expect(config?.detents == [.medium, .large])
-        #expect(config?.dragIndicator == .visible)
-        #expect(config?.interactiveDismissDisabled == true)
-    }
-
-    @Test("plain .sheet has no configuration")
-    func plainSheet() {
-        let flow = HomeFlowCoordinator()
-        _ = flow.anyStack
-        flow.present(.sheetFlow)
-
-        #expect(flow.anyStack.destinations.first?.modalConfiguration == nil)
-        #expect(flow.anyStack.destinations.first?.pushType == .sheet)
-    }
-
-    @Test("configured sheet on root and tab coordinators")
-    func containerConfiguredSheet() {
-        let app = AppRootCoordinator()
-        app.present(.login, as: .sheet(detents: [.medium]))
-        #expect(app.anyRoot.modals.first?.modalConfiguration?.detents == [.medium])
-
-        let tabs = MainTabCoordinator()
-        tabs.present(.settings, as: .sheet(interactiveDismissDisabled: true))
-        #expect(tabs.anyTabItems.modals.first?.modalConfiguration?.interactiveDismissDisabled == true)
     }
 }
 
@@ -511,8 +430,8 @@ final class IdentifiedTabCoordinator: @MainActor TabCoordinatable {
         setTabAccessibilityIdentifier("tab.profile", for: .profile)
     }
 
-    func home() -> some View { EmptyView() }
-    func profile() -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func profile() -> some View { EmptyView() }
 }
 
 // MARK: - expecting: overloads
@@ -526,7 +445,7 @@ struct ExpectingTests {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
-        let detail = flow.route(to: .detail, expecting: DetailFlowCoordinator.self)
+        let detail = flow._route(to: .detail, expecting: DetailFlowCoordinator.self)
         #expect(detail != nil)
         #expect(detail?.parent === flow)
         #expect(flow.anyStack.destinations.count == 1)
@@ -537,7 +456,7 @@ struct ExpectingTests {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
-        let wrong = flow.route(to: .detail, expecting: LeafFlowCoordinator.self)
+        let wrong = flow._route(to: .detail, expecting: LeafFlowCoordinator.self)
         #expect(wrong == nil)
         #expect(flow.anyStack.destinations.count == 1)
     }
@@ -547,7 +466,7 @@ struct ExpectingTests {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
-        let none = flow.route(to: .settings, expecting: DetailFlowCoordinator.self)
+        let none = flow._route(to: .settings, expecting: DetailFlowCoordinator.self)
         #expect(none == nil)
     }
 
@@ -556,10 +475,10 @@ struct ExpectingTests {
         let app = AppRootCoordinator()
         _ = app.anyRoot
 
-        let tabs = app.setRoot(.main, expecting: MainTabCoordinator.self)
+        let tabs = app._setRoot(.main, expecting: MainTabCoordinator.self)
         #expect(tabs != nil)
 
-        let home = tabs?.selectFirstTab(.home, expecting: HomeFlowCoordinator.self)
+        let home = tabs?._selectFirstTab(.home, expecting: HomeFlowCoordinator.self)
         #expect(home != nil)
 
         home?.route(to: .settings)
@@ -570,13 +489,13 @@ struct ExpectingTests {
     func presentExpecting() {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
-        #expect(flow.present(.sheetFlow, expecting: LeafFlowCoordinator.self) != nil)
+        #expect(flow._present(.sheetFlow, expecting: LeafFlowCoordinator.self) != nil)
 
         let app = AppRootCoordinator()
-        #expect(app.present(.login, expecting: LoginFlowCoordinator.self) != nil)
+        #expect(app._present(.login, expecting: LoginFlowCoordinator.self) != nil)
 
         let tabs = MainTabCoordinator()
-        #expect(tabs.present(.settings, expecting: SettingsFlowCoordinator.self) != nil)
+        #expect(tabs._present(.settings, expecting: SettingsFlowCoordinator.self) != nil)
     }
 
     @Test("popToFirst/popToLast return the matched coordinator")
@@ -586,7 +505,7 @@ struct ExpectingTests {
         flow.route(to: .detail)
         flow.route(to: .settings)
 
-        let detail = flow.popToFirst(.detail, expecting: DetailFlowCoordinator.self)
+        let detail = flow._popToFirst(.detail, expecting: DetailFlowCoordinator.self)
         #expect(detail != nil)
         #expect(flow.anyStack.destinations.count == 1)
     }
@@ -648,13 +567,13 @@ struct HierarchyOrientationTests {
         let home = tabs?.anyTabItems.tabs.first?.coordinatable as? HomeFlowCoordinator
         #expect(home?.routeType == .root) // tab child
 
-        let pushed = home?.route(to: .detail, expecting: DetailFlowCoordinator.self)
+        let pushed = home?._route(to: .detail, expecting: DetailFlowCoordinator.self)
         #expect(pushed?.routeType == .push)
 
-        let sheet = home?.present(.sheetFlow, expecting: LeafFlowCoordinator.self)
+        let sheet = home?._present(.sheetFlow, expecting: LeafFlowCoordinator.self)
         #expect(sheet?.routeType == .sheet)
 
-        let cover = pushed?.present(.subDetail, as: .fullScreenCover, expecting: LeafFlowCoordinator.self)
+        let cover = pushed?._present(.subDetail, as: .fullScreenCover, expecting: LeafFlowCoordinator.self)
         #expect(cover?.routeType == .fullScreenCover)
         #expect(cover?.routeType.isModal == true)
         #expect(pushed?.routeType.isModal == false)
@@ -667,7 +586,7 @@ struct HierarchyOrientationTests {
         let tabs = app.anyRoot.root?.coordinatable as? MainTabCoordinator
         _ = tabs?.anyTabItems
         let home = tabs?.anyTabItems.tabs.first?.coordinatable as? HomeFlowCoordinator
-        let leaf = home?.present(.sheetFlow, expecting: LeafFlowCoordinator.self)
+        let leaf = home?._present(.sheetFlow, expecting: LeafFlowCoordinator.self)
 
         #expect(leaf?.ancestor(ofType: HomeFlowCoordinator.self) === home)
         #expect(leaf?.ancestor(ofType: MainTabCoordinator.self) === tabs)
@@ -683,7 +602,7 @@ struct HierarchyOrientationTests {
         let tabs = app.anyRoot.root?.coordinatable as? MainTabCoordinator
         _ = tabs?.anyTabItems
         let home = tabs?.anyTabItems.tabs.first?.coordinatable as? HomeFlowCoordinator
-        let leaf = home?.present(.sheetFlow, expecting: LeafFlowCoordinator.self)
+        let leaf = home?._present(.sheetFlow, expecting: LeafFlowCoordinator.self)
 
         #expect(leaf?.hierarchyRoot === app)
         #expect(app.hierarchyRoot === app)
@@ -704,8 +623,8 @@ protocol RefinedFlow: FlowCoordinatable { }
 final class RefiningProtocolCoordinator: @MainActor RefinedFlow {
     var stack = FlowStack<RefiningProtocolCoordinator>(root: .home)
 
-    func home() -> some View { EmptyView() }
-    func detail(id: Int) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int) -> some View { EmptyView() }
 }
 
 /// Same, with the container spelled as a type annotation instead of an
@@ -720,7 +639,7 @@ final class AnnotatedContainerCoordinator: @MainActor RefinedFlow {
         stack = FlowStack(root: .home)
     }
 
-    func home() -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
 }
 
 @Suite("Refining-protocol conformance")

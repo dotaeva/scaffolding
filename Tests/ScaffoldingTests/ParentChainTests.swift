@@ -145,7 +145,7 @@ struct TabItemsSetupTests {
     @Test("Tab coordinatables inherit hasLayerNavigationCoordinatable when parent has it true")
     func tabsInheritLayerFlagTrue() {
         let tab = MainTabCoordinator()
-        tab.setHasLayerNavigationCoordinatable(true)
+        tab.updateNavigationContext(navigationLayer: true, presentation: nil)
         _ = tab.anyTabItems
 
         for tabDest in tab.tabItems.tabs {
@@ -598,7 +598,7 @@ struct LayerNavigationTests {
     @Test("Tabs inherit hasLayer from TabCoordinator")
     func tabsInheritFromParent() {
         let tab = MainTabCoordinator()
-        tab.setHasLayerNavigationCoordinatable(true)
+        tab.updateNavigationContext(navigationLayer: true, presentation: nil)
         _ = tab.anyTabItems
 
         for tabDest in tab.tabItems.tabs {
@@ -653,14 +653,14 @@ struct PresentedAsTests {
         }
     }
 
-    @Test("setPresentedAs on FlowCoordinatable updates stack and existing root")
+    @Test("An inherited presentation updates stack and existing root")
     func setPresentedAsUpdatesExisting() {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
         let initialPushType = flow.stack.root?.pushType
 
-        flow.setPresentedAs(.fullScreenCover)
+        flow.inheritPresentation(.fullScreenCover)
 
         #expect(flow.stack.presentedAs == .fullScreenCover)
         if initialPushType == nil {
@@ -1050,18 +1050,19 @@ struct RoutePresentSplitTests {
         #expect(home.stack.destinations.last?.pushType == .sheet)
     }
 
-    @Test("present(onDismiss:) fires when modal is removed")
-    func presentOnDismissFires() {
+    @Test("present(whenDismissed:) fires when modal is removed")
+    func presentOnDismissFires() async {
         let home = HomeFlowCoordinator()
         _ = home.anyStack
 
         var fired = 0
-        home.present(.sheetFlow, as: .sheet, onDismiss: { fired += 1 })
+        home.present(.sheetFlow, as: .sheet, whenDismissed: { fired += 1 })
 
         let modalId = home.stack.destinations.last!.id
         home.removeModalDestination(withId: modalId, type: .sheet)
 
-        #expect(fired == 1, "onDismiss must fire exactly once on modal removal")
+        await settle()
+        #expect(fired == 1, "dismissal must resolve exactly once on modal removal")
         #expect(home.stack.destinations.isEmpty)
     }
 
@@ -1138,17 +1139,18 @@ struct RoutePresentSplitTests {
                 "Plain tab child must remain non-dismissable")
     }
 
-    @Test("Tab modal onDismiss fires once on dismissCoordinator")
-    func tabModalOnDismissFires() {
+    @Test("Tab modal resolves once on dismissCoordinator")
+    func tabModalOnDismissFires() async {
         let tab = MainTabCoordinator()
         _ = tab.anyTabItems
 
         var fired = 0
-        tab.present(.settings, as: .sheet, onDismiss: { fired += 1 })
+        tab.present(.settings, as: .sheet, whenDismissed: { fired += 1 })
 
         let presented = tab.tabItems.modals.first?.coordinatable as? SettingsFlowCoordinator
         presented!.dismissCoordinator()
 
+        await settle()
         #expect(fired == 1)
     }
 
@@ -1198,17 +1200,18 @@ struct RoutePresentSplitTests {
                 "Modal child must be removable via dismissCoordinator on Root parent")
     }
 
-    @Test("Root modal onDismiss fires once on dismissCoordinator")
-    func rootModalOnDismissFires() {
+    @Test("Root modal resolves once on dismissCoordinator")
+    func rootModalOnDismissFires() async {
         let app = AppRootCoordinator()
         _ = app.anyRoot
 
         var fired = 0
-        app.present(.login, as: .sheet, onDismiss: { fired += 1 })
+        app.present(.login, as: .sheet, whenDismissed: { fired += 1 })
 
         let presented = app.root.modals.first?.coordinatable as? LoginFlowCoordinator
         presented!.dismissCoordinator()
 
+        await settle()
         #expect(fired == 1)
     }
 
@@ -1249,85 +1252,5 @@ struct RoutePresentSplitTests {
         let coverDest = DestinationType.from(presentationType: ModalPresentationType.fullScreenCover.presentationType)
         #expect(sheetDest == .sheet)
         #expect(coverDest == .fullScreenCover)
-    }
-
-    // MARK: present<T>() typed-callback overload
-
-    @Test("present<T>() on Flow fires callback with the resolved coordinator")
-    func flowPresentTypedFiresCallback() {
-        let home = HomeFlowCoordinator()
-        _ = home.anyStack
-
-        var captured: LeafFlowCoordinator?
-        home.present(.sheetFlow, as: .sheet) { (leaf: LeafFlowCoordinator) in
-            captured = leaf
-        }
-
-        let modal = home.stack.destinations.last
-        let presented = modal?.coordinatable as? LeafFlowCoordinator
-        #expect(captured != nil)
-        #expect(captured === presented,
-                "Typed callback receives the same instance that was appended to the stack")
-    }
-
-    @Test("present<T>() on Flow skips callback when type does not match")
-    func flowPresentTypedSkipsOnTypeMismatch() {
-        let home = HomeFlowCoordinator()
-        _ = home.anyStack
-
-        var fired = false
-        home.present(.sheetFlow, as: .sheet) { (_: SettingsFlowCoordinator) in
-            fired = true
-        }
-
-        #expect(fired == false,
-                "Callback must not fire when the resolved coordinator cannot be cast to T")
-        #expect(home.stack.destinations.last?.coordinatable is LeafFlowCoordinator,
-                "Modal still lands on the stack regardless of callback type")
-    }
-
-    @Test("present<T>() on Tab fires callback with the resolved coordinator")
-    func tabPresentTypedFiresCallback() {
-        let tab = MainTabCoordinator()
-        _ = tab.anyTabItems
-
-        var captured: SettingsFlowCoordinator?
-        tab.present(.settings, as: .sheet) { (settings: SettingsFlowCoordinator) in
-            captured = settings
-        }
-
-        let presented = tab.tabItems.modals.last?.coordinatable as? SettingsFlowCoordinator
-        #expect(captured != nil)
-        #expect(captured === presented)
-    }
-
-    @Test("present<T>() on Root fires callback with the resolved coordinator")
-    func rootPresentTypedFiresCallback() {
-        let app = AppRootCoordinator()
-        _ = app.anyRoot
-
-        var captured: LoginFlowCoordinator?
-        app.present(.login, as: .sheet) { (login: LoginFlowCoordinator) in
-            captured = login
-        }
-
-        let presented = app.root.modals.last?.coordinatable as? LoginFlowCoordinator
-        #expect(captured != nil)
-        #expect(captured === presented)
-    }
-
-    @Test("present<T>() forwards onDismiss to the modal destination")
-    func flowPresentTypedForwardsOnDismiss() {
-        let home = HomeFlowCoordinator()
-        _ = home.anyStack
-
-        var dismissed = 0
-        home.present(.sheetFlow, as: .sheet, onDismiss: { dismissed += 1 }) { (_: LeafFlowCoordinator) in }
-
-        let modalId = home.stack.destinations.last!.id
-        home.removeModalDestination(withId: modalId, type: .sheet)
-
-        #expect(dismissed == 1,
-                "Typed overload still resolves the dismissal closure exactly once on removal")
     }
 }

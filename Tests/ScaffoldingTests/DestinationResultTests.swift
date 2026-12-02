@@ -35,7 +35,7 @@ struct DestinationResultTests {
     }
 
     enum Removal: CaseIterable {
-        case pop, count, root, replaceRoot, replaceLast, nativeBack
+        case pop, count, root, replaceRoot, nativeBack
     }
 
     @Test(arguments: Removal.allCases)
@@ -50,7 +50,6 @@ struct DestinationResultTests {
         case .count: flow.pop(1)
         case .root: flow.popToRoot()
         case .replaceRoot: flow.setRoot(.home)
-        case .replaceLast: flow.replaceLast(with: .home)
         // This is the same binding SwiftUI writes on native back/dismiss.
         case .nativeBack: flow.bindingStack(for: .push).wrappedValue = []
         }
@@ -166,22 +165,22 @@ struct DestinationResultTests {
         let style: ModalPresentationType = fullScreen ? .fullScreenCover : .sheet
         switch host {
         case 0:
-            let flow = ReviewFlow().activated()
+            let flow = FixtureFlow().activated()
             waiter = Task { await flow.present(.screen(id: 2), as: style, awaiting: String.self) }
             modal = { flow.stack.destinations.last }
             isPresenting = { flow.isPresentingModal }
         case 1:
-            let root = ReviewRoot().activated()
+            let root = FixtureRoot().activated()
             waiter = Task { await root.present(.other, as: style, awaiting: String.self) }
             modal = { root.root.modals.last }
             isPresenting = { root.isPresentingModal }
         case 2:
-            let tabs = ReviewTabs().activated()
+            let tabs = FixtureTabs().activated()
             waiter = Task { await tabs.present(.other, as: style, awaiting: String.self) }
             modal = { tabs.tabItems.modals.last }
             isPresenting = { tabs.isPresentingModal }
         default:
-            let split = ReviewSplit().activated()
+            let split = FixtureSplit().activated()
             waiter = Task { await split.present(.screen(id: 2), as: style, awaiting: String.self) }
             modal = { split.columns.modals.last }
             isPresenting = { split.isPresentingModal }
@@ -195,12 +194,12 @@ struct DestinationResultTests {
     }
 
     @Test func rootDestinationReturnsThroughCoordinatorWrappers() async throws {
-        let flow = ReviewFlow().activated()
+        let flow = FixtureFlow().activated()
         let waiter = Task { await flow.present(.wrapper, awaiting: String.self) }
         defer { waiter.cancel() }
         await waitUntil { flow.isPresentingModal }
-        let wrapper = try #require(flow.descendant(ofType: ReviewRoot.self)).activated()
-        let child = try #require(wrapper.descendant(ofType: ReviewFlow.self))
+        let wrapper = try #require(flow.descendant(ofType: FixtureRoot.self)).activated()
+        let child = try #require(wrapper.descendant(ofType: FixtureFlow.self))
         let destination = try #require(child.stack.root)
 
         destination.dismiss(returning: "wrapped")
@@ -220,19 +219,19 @@ struct DestinationResultTests {
         try #require(flow.stack.root).dismiss(returning: "root")
         #expect(flow.depth == 1)
 
-        let root = ReviewRoot().activated()
+        let root = FixtureRoot().activated()
         root.setRoot(.other)
         root.present(.other)
         try #require(root.root.root).dismiss(returning: "root")
         #expect(root.isRoot(.other))
         #expect(root.isPresentingModal)
 
-        let tabs = ReviewTabs().activated()
+        let tabs = FixtureTabs().activated()
         tabs.present(.other)
         try #require(tabs.tabItems.tabs.last).dismiss(returning: "tab")
         #expect(tabs.isPresentingModal)
 
-        let split = ReviewSplit().activated()
+        let split = FixtureSplit().activated()
         split.present(.screen(id: 2))
         try #require(split.columns.sidebar).dismiss(returning: "column")
         #expect(split.isPresentingModal)
@@ -287,6 +286,6 @@ struct DestinationResultTests {
 @MainActor @Observable @Scaffoldable
 private final class ResultReuseHost: FlowCoordinatable {
     var stack = FlowStack<ResultReuseHost>(root: .home)
-    func home() -> some View { EmptyView() }
-    func child(_ coordinator: HomeFlowCoordinator) -> any Coordinatable { coordinator }
+    @Route func home() -> some View { EmptyView() }
+    @Route func child(_ coordinator: HomeFlowCoordinator) -> any Coordinatable { coordinator }
 }

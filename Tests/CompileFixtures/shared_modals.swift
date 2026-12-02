@@ -1,13 +1,12 @@
 import SwiftUI
 import Scaffolding
 
-@MainActor func genericNavigation<C: Coordinatable, Child: Coordinatable>(_ coordinator: C, route: C.Destinations, child: Child.Type) async {
+@MainActor func genericNavigation<C: Coordinatable>(_ coordinator: C, route: C.Destinations) async {
     coordinator.present(route)
     _ = coordinator.isPresentingModal
     coordinator.dismissPresentedModal()
-    let (child, result) = coordinator.present(route, expecting: child, awaiting: String.self)
-    child?.dismissCoordinator(returning: "result")
+    let result = Task { await coordinator.present(route, awaiting: String.self) }
     coordinator.dismissAllModals()
-    _ = await result()
+    _ = await result.value
     _ = await coordinator.present(route, policy: .distinct, awaiting: String.self)
 }

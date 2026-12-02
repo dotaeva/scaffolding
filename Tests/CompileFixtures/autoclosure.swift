@@ -5,7 +5,7 @@ import Scaffolding
 @MainActor @Observable @Scaffoldable
 final class Probe: FlowCoordinatable {
     var stack = FlowStack<Probe>(root: .home(value: { true }))
-    func home(value: @autoclosure () -> Bool) -> some View {
+    @Route @Route func home(value: @autoclosure () -> Bool) -> some View {
         Text(String(value()))
     }
 }

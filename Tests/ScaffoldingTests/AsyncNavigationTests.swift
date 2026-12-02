@@ -2,7 +2,7 @@
 //  AsyncNavigationTests.swift
 //  ScaffoldingTests
 //
-//  Tests for routeAndWait/presentAndWait and the awaiting: result channel.
+//  Tests for route/present with awaiting: Void.self and the awaiting: result channel.
 //
 
 import Testing
@@ -13,12 +13,12 @@ import SwiftUI
 @Suite("Awaitable navigation")
 struct AsyncNavigationTests {
 
-    @Test("routeAndWait resumes when the destination is popped")
-    func routeAndWaitResumesOnPop() async {
+    @Test("route(awaiting:) resumes when the destination is popped")
+    func awaitedRouteResumesOnPop() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
-        let waiter = Task { await flow.routeAndWait(to: .settings) }
+        let waiter = Task { _ = await flow.route(to: .settings, awaiting: Void.self) }
         while flow.anyStack.destinations.isEmpty { await Task.yield() }
 
         flow.pop()
@@ -27,13 +27,13 @@ struct AsyncNavigationTests {
         #expect(flow.anyStack.destinations.isEmpty)
     }
 
-    @Test("routeAndWait resumes when the stack pops to root")
-    func routeAndWaitResumesOnPopToRoot() async {
+    @Test("route(awaiting:) resumes when the stack pops to root")
+    func awaitedRouteResumesOnPopToRoot() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         flow.route(to: .settings)
 
-        let waiter = Task { await flow.routeAndWait(to: .settings) }
+        let waiter = Task { _ = await flow.route(to: .settings, awaiting: Void.self) }
         while flow.anyStack.destinations.count < 2 { await Task.yield() }
 
         flow.popToRoot()
@@ -42,22 +42,22 @@ struct AsyncNavigationTests {
         #expect(flow.anyStack.destinations.isEmpty)
     }
 
-    @Test("routeAndWait with .distinct returns immediately when already on top")
-    func routeAndWaitDistinctSkips() async {
+    @Test("route(awaiting:) with .distinct returns immediately when already on top")
+    func awaitedRouteDistinctSkips() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         flow.route(to: .settings)
 
-        await flow.routeAndWait(to: .settings, policy: .distinct)
+        _ = await flow.route(to: .settings, policy: .distinct, awaiting: Void.self)
         #expect(flow.anyStack.destinations.count == 1)
     }
 
-    @Test("presentAndWait resumes when the modal is dismissed")
-    func presentAndWaitResumesOnDismiss() async {
+    @Test("present(awaiting:) resumes when the modal is dismissed")
+    func awaitedPresentResumesOnDismiss() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
 
-        let waiter = Task { await flow.presentAndWait(.sheetFlow) }
+        let waiter = Task { _ = await flow.present(.sheetFlow, awaiting: Void.self) }
         while flow.anyStack.destinations.isEmpty { await Task.yield() }
 
         flow.dismissModal()
@@ -110,12 +110,12 @@ struct AsyncNavigationTests {
         #expect(result == nil)
     }
 
-    @Test("presentAndWait on a RootCoordinatable resumes via dismissModal")
-    func rootPresentAndWait() async {
+    @Test("present(awaiting:) on a RootCoordinatable resumes via dismissModal")
+    func rootAwaitedPresent() async {
         let app = AppRootCoordinator()
         _ = app.anyRoot
 
-        let waiter = Task { await app.presentAndWait(.login) }
+        let waiter = Task { _ = await app.present(.login, awaiting: Void.self) }
         while app.anyRoot.modals.isEmpty { await Task.yield() }
 
         app.dismissModal()
@@ -139,18 +139,19 @@ struct AsyncNavigationTests {
         #expect(tabs.anyTabItems.modals.isEmpty)
     }
 
-    @Test("onDismiss and the awaiting continuation both fire exactly once")
+    @Test("two awaiting observers both resume exactly once")
     func resolutionFiresOnce() async {
         let flow = HomeFlowCoordinator()
         _ = flow.anyStack
         var dismissCount = 0
 
-        flow.present(.sheetFlow, onDismiss: { dismissCount += 1 })
+        flow.present(.sheetFlow, whenDismissed: { dismissCount += 1 })
         let destination = flow.anyStack.destinations.first
 
         flow.dismissModal()
         destination?.resolveDismissal() // second resolution must be a no-op
 
+        await settle()
         #expect(dismissCount == 1)
     }
 }

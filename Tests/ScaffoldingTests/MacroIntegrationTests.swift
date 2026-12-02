@@ -3,7 +3,7 @@
 //  ScaffoldingTests
 //
 //  End-to-end checks that @Scaffoldable-generated coordinators work with
-//  the new QOL APIs, including the codable: flag.
+//  the query, policy, and restoration APIs, including the codable: flag.
 //
 
 import Testing
@@ -15,8 +15,8 @@ import Observation
 final class MacroCodableCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<MacroCodableCoordinator>(root: .home)
 
-    func home() -> some View { EmptyView() }
-    func detail(id: Int) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int) -> some View { EmptyView() }
 
     // Void return type — never tracked by the macro.
     func openDetail(_ id: Int) {
@@ -28,8 +28,8 @@ final class MacroCodableCoordinator: @MainActor FlowCoordinatable {
 final class MacroPlainCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<MacroPlainCoordinator>(root: .home)
 
-    func home() -> some View { EmptyView() }
-    func detail(id: Int) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int) -> some View { EmptyView() }
 }
 
 @MainActor
@@ -46,7 +46,7 @@ struct MacroIntegrationTests {
         let data = try flow.captureNavigationState()
 
         let restored = MacroCodableCoordinator()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.depth == 2)
         #expect(restored.topDestination == .detail)
@@ -62,7 +62,7 @@ struct MacroIntegrationTests {
         }
     }
 
-    @Test("macro-generated destinations work with the new QOL APIs")
+    @Test("macro-generated destinations work with the query and policy APIs")
     func macroWithQOLAPIs() {
         let flow = MacroCodableCoordinator()
         _ = flow.anyStack
@@ -71,7 +71,8 @@ struct MacroIntegrationTests {
         flow.route(to: .detail(id: 2), policy: .distinct) // same case on top — skipped
         #expect(flow.depth == 1)
 
-        flow.replaceLast(with: .detail(id: 9))
+        flow.pop()
+        flow.route(to: .detail(id: 9))
         #expect(flow.depth == 1)
 
         flow.openDetail(4)

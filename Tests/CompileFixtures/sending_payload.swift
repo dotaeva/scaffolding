@@ -4,9 +4,9 @@ import Scaffolding
 @MainActor @Observable @Scaffoldable(codable: true)
 public final class SendingPayloadCoordinator: FlowCoordinatable {
     public var stack = FlowStack<SendingPayloadCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
-    func detail(value: sending String = "default") -> some View { Text(value) }
-    nonisolated func external(value: sending String) -> some View { Text(value) }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(value: sending String = "default") -> some View { Text(value) }
+    @Route nonisolated func external(value: sending String) -> some View { Text(value) }
 }
 
 @MainActor func checkSendingPayload() {

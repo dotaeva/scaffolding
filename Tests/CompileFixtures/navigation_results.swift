@@ -5,26 +5,26 @@ import Scaffolding
 @MainActor @Observable @Scaffoldable
 final class ResultFlow: FlowCoordinatable {
     var stack = FlowStack<ResultFlow>(root: .screen)
-    func screen() -> some View { ResultScreen() }
-    func child() -> any Coordinatable { ResultFlow() }
+    @Route func screen() -> some View { ResultScreen() }
+    @Route func child() -> ResultFlow { ResultFlow() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultRoot: RootCoordinatable {
     var root = Root<ResultRoot>(root: .child)
-    func child() -> any Coordinatable { ResultFlow() }
+    @Route func child() -> ResultFlow { ResultFlow() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultTabs: TabCoordinatable {
     var tabItems = TabItems<ResultTabs>(tabs: [.child])
-    func child() -> any Coordinatable { ResultFlow() }
+    @Route func child() -> ResultFlow { ResultFlow() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultSplit: SplitCoordinatable {
     var columns = SplitColumns<ResultSplit>(sidebar: .child, detail: .child)
-    func child() -> any Coordinatable { ResultFlow() }
+    @Route func child() -> ResultFlow { ResultFlow() }
 }
 
 struct ResultScreen: View {
@@ -47,50 +47,50 @@ func modernNavigation(
     // Existing synchronous calls must remain valid inside async code too.
     flow.route(to: .screen)
     flow.present(.child)
-    _ = flow.route(to: .child, expecting: ResultFlow.self)
-    _ = flow.present(.child, expecting: ResultFlow.self)
-    _ = flow.setRoot(.child, expecting: ResultFlow.self)
-    _ = flow.popToFirst(.child, expecting: ResultFlow.self)
-    _ = flow.popToLast(.child, expecting: ResultFlow.self)
+    _ = flow.route(to: .child)
+    _ = flow.present(.child)
+    _ = flow.setRoot(.child)
+    _ = flow.popToFirst(.child)
+    _ = flow.popToLast(.child)
     _ = await flow.route(to: .screen, awaiting: String.self)
     _ = await flow.present(.child, awaiting: Void.self)
 
     root.present(.child)
-    _ = root.present(.child, expecting: ResultFlow.self)
-    _ = root.setRoot(.child, expecting: ResultFlow.self)
+    _ = root.present(.child)
+    _ = root.setRoot(.child)
     _ = await root.present(.child, awaiting: String.self)
 
     tabs.present(.child)
-    _ = tabs.present(.child, expecting: ResultFlow.self)
-    _ = tabs.selectFirstTab(.child, expecting: ResultFlow.self)
-    _ = tabs.selectLastTab(.child, expecting: ResultFlow.self)
+    _ = tabs.present(.child)
+    _ = tabs.selectFirstTab(.child)
+    _ = tabs.selectLastTab(.child)
     _ = tabs.select(index: 0, expecting: ResultFlow.self)
     _ = tabs.select(id: UUID(), expecting: ResultFlow.self)
-    _ = tabs.appendTab(.child, expecting: ResultFlow.self)
-    _ = tabs.insertTab(.child, at: 0, expecting: ResultFlow.self)
+    _ = tabs.appendTab(.child)
+    _ = tabs.insertTab(.child, at: 0)
     _ = await tabs.present(.child, awaiting: String.self)
 
     split.present(.child)
-    _ = split.present(.child, expecting: ResultFlow.self)
-    _ = split.setSidebar(.child, expecting: ResultFlow.self)
-    _ = split.setContent(.child, expecting: ResultFlow.self)
-    _ = split.setDetail(.child, expecting: ResultFlow.self)
+    _ = split.present(.child)
+    _ = split.setSidebar(.child)
+    _ = split.setContent(.child)
+    _ = split.setDetail(.child)
     _ = await split.present(.child, awaiting: String.self)
 }
 
-// Combined overloads navigate synchronously, including outside async contexts.
+// Without `await`, awaiting: navigates synchronously and returns the child
+// with a closure for its result, including outside async contexts.
 @MainActor
 func combinedNavigation(
     flow: ResultFlow, root: ResultRoot, tabs: ResultTabs, split: ResultSplit
 ) {
-    let push = flow.route(to: .child, policy: .distinct,
-                          expecting: ResultFlow.self, awaiting: String.self)
-    let modal = flow.present(.child, as: .fullScreenCover,
-                             expecting: ResultFlow.self, awaiting: Void.self)
-    let rootModal = root.present(.child, expecting: ResultFlow.self, awaiting: String.self)
-    let tabModal = tabs.present(.child, expecting: ResultFlow.self, awaiting: String.self)
-    let splitModal = split.present(.child, expecting: ResultFlow.self, awaiting: String.self)
-    push.coordinator?.route(to: .screen)
+    let push = flow.route(to: .child, policy: .distinct, awaiting: String.self)
+    let modal = flow.present(.child, as: .fullScreenCover, awaiting: Void.self)
+    let rootModal = root.present(.child, awaiting: String.self)
+    let tabModal = tabs.present(.child, awaiting: String.self)
+    let splitModal = split.present(.child, awaiting: String.self)
+    let pushed: ResultFlow? = push.coordinator
+    pushed?.route(to: .screen)
     modal.coordinator?.route(to: .screen)
     Task { @MainActor in
         let _: String? = await push.result()

@@ -7,30 +7,30 @@ public struct Owner: Codable { let name: String }
 @MainActor @Observable @Scaffoldable(codable: true)
 public final class ExternalPayloadCoordinator: FlowCoordinatable {
     public var stack = FlowStack<ExternalPayloadCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
-    func record(meta: Meta, owner: Owner) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func record(meta: Meta, owner: Owner) -> some View { EmptyView() }
     #if os(macOS)
-    func conditional(value: Meta) -> some View { EmptyView() }
+    @Route func conditional(value: Meta) -> some View { EmptyView() }
     #else
-    func conditional(value: Owner) -> some View { EmptyView() }
+    @Route func conditional(value: Owner) -> some View { EmptyView() }
     #endif
 }
 
 @MainActor @Observable @Scaffoldable
 public final class GenericPayloadCoordinator<Owner>: FlowCoordinatable {
     public var stack = FlowStack<GenericPayloadCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
-    func record(value: Owner) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func record(value: Owner) -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
 public final class ClosurePayloadCoordinator: FlowCoordinatable {
     public typealias Handler = @MainActor () -> Int
     public var stack = FlowStack<ClosurePayloadCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
-    func aliased(callback: Handler = { 7 }) -> some View { EmptyView() }
-    func parenthesized(callback: (() -> Int) = { 8 }) -> some View { EmptyView() }
-    func source(line: @autoclosure () -> Int = #line, file: @autoclosure () -> String = #fileID) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func aliased(callback: Handler = { 7 }) -> some View { EmptyView() }
+    @Route func parenthesized(callback: (() -> Int) = { 8 }) -> some View { EmptyView() }
+    @Route func source(line: @autoclosure () -> Int = #line, file: @autoclosure () -> String = #fileID) -> some View { EmptyView() }
 }
 
 @MainActor func checkPayloadHygiene() {

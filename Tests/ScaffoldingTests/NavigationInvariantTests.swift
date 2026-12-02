@@ -4,86 +4,86 @@ import ScaffoldingTesting
 @testable import Scaffolding
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class AvailabilityReviewFlow: FlowCoordinatable {
-    var stack = FlowStack<AvailabilityReviewFlow>(root: .home)
-    func home() -> some View { EmptyView() }
+final class AvailabilityFlow: FlowCoordinatable {
+    var stack = FlowStack<AvailabilityFlow>(root: .home)
+    @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    func future(id: Int) -> any Coordinatable { ReviewFlow() }
+    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class AvailabilityReviewRoot: RootCoordinatable {
-    var root = Root<AvailabilityReviewRoot>(root: .home)
-    func home() -> some View { EmptyView() }
+final class AvailabilityRoot: RootCoordinatable {
+    var root = Root<AvailabilityRoot>(root: .home)
+    @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    func future(id: Int) -> any Coordinatable { ReviewFlow() }
+    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class AvailabilityReviewTabs: TabCoordinatable {
-    var tabItems = TabItems<AvailabilityReviewTabs>(tabs: [.home])
-    func home() -> some View { EmptyView() }
+final class AvailabilityTabs: TabCoordinatable {
+    var tabItems = TabItems<AvailabilityTabs>(tabs: [.home])
+    @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    func future(id: Int) -> any Coordinatable { ReviewFlow() }
+    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class AvailabilityReviewSplit: SplitCoordinatable {
-    var columns = SplitColumns<AvailabilityReviewSplit>(sidebar: .home, detail: .home)
-    func home() -> some View { EmptyView() }
+final class AvailabilitySplit: SplitCoordinatable {
+    var columns = SplitColumns<AvailabilitySplit>(sidebar: .home, detail: .home)
+    @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    func future(id: Int) -> any Coordinatable { ReviewFlow() }
+    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
 }
 
 @MainActor @Observable @Scaffoldable
-final class IdentityReviewFirst: FlowCoordinatable {
+final class IdentityFirst: FlowCoordinatable {
     let id = 42
-    var stack = FlowStack<IdentityReviewFirst>(root: .home)
-    func home() -> some View { EmptyView() }
+    var stack = FlowStack<IdentityFirst>(root: .home)
+    @Route func home() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
-final class IdentityReviewSecond: FlowCoordinatable {
+final class IdentitySecond: FlowCoordinatable {
     let id = 42
-    var stack = FlowStack<IdentityReviewSecond>(root: .home)
-    func home() -> some View { EmptyView() }
+    var stack = FlowStack<IdentitySecond>(root: .home)
+    @Route func home() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
-final class UnpersistedReviewFlow: FlowCoordinatable {
-    var stack = FlowStack<UnpersistedReviewFlow>(root: .home, pushing: [.detail(id: 1)])
-    func home() -> some View { EmptyView() }
-    func detail(id: Int) -> some View { Text("\(id)") }
+final class UnpersistedFlow: FlowCoordinatable {
+    var stack = FlowStack<UnpersistedFlow>(root: .home, pushing: [.detail(id: 1)])
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int) -> some View { Text("\(id)") }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class RestorationReviewFlow: FlowCoordinatable {
-    var stack = FlowStack<RestorationReviewFlow>(root: .child)
-    func child() -> any Coordinatable { UnpersistedReviewFlow() }
+final class RestorationFlow: FlowCoordinatable {
+    var stack = FlowStack<RestorationFlow>(root: .child)
+    @Route func child() -> any Coordinatable { UnpersistedFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class RestorationReviewRoot: RootCoordinatable {
-    var root = Root<RestorationReviewRoot>(root: .child)
-    func child() -> any Coordinatable { UnpersistedReviewFlow() }
+final class RestorationRoot: RootCoordinatable {
+    var root = Root<RestorationRoot>(root: .child)
+    @Route func child() -> any Coordinatable { UnpersistedFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class RestorationReviewTabs: TabCoordinatable {
-    var tabItems = TabItems<RestorationReviewTabs>(tabs: [.other, .child], selectedIndex: 1)
-    func child() -> any Coordinatable { UnpersistedReviewFlow() }
-    func other() -> any Coordinatable { ReviewFlow() }
+final class RestorationTabs: TabCoordinatable {
+    var tabItems = TabItems<RestorationTabs>(tabs: [.other, .child], selectedIndex: 1)
+    @Route func child() -> any Coordinatable { UnpersistedFlow() }
+    @Route func other() -> any Coordinatable { FixtureFlow() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
-final class RestorationReviewSplit: SplitCoordinatable {
-    var columns = SplitColumns<RestorationReviewSplit>(sidebar: .other, content: .child, detail: .child)
-    func child() -> any Coordinatable { UnpersistedReviewFlow() }
-    func other() -> some View { EmptyView() }
+final class RestorationSplit: SplitCoordinatable {
+    var columns = SplitColumns<RestorationSplit>(sidebar: .other, content: .child, detail: .child)
+    @Route func child() -> any Coordinatable { UnpersistedFlow() }
+    @Route func other() -> some View { EmptyView() }
 }
 
-@MainActor @Suite("Review fixes", .serialized, .timeLimit(.minutes(1)))
-struct ReviewFixTests {
+@MainActor @Suite("Navigation invariants", .serialized, .timeLimit(.minutes(1)))
+struct NavigationInvariantTests {
     private func unavailable<C: Coordinatable>(_ owner: C) throws -> C.Destinations where C.Destinations: Decodable {
         try JSONDecoder().decode(C.Destinations.self, from: Data(#"{"future":{"id":42}}"#.utf8))
     }
@@ -96,65 +96,65 @@ struct ReviewFixTests {
             let style: ModalPresentationType = cover ? .fullScreenCover : .sheet
             owner.present(route, as: style, policy: policy)
             #expect(!owner.isPresentingModal)
-            #expect(owner.present(route, as: style, policy: policy, expecting: ReviewFlow.self) == nil)
-            let combined = owner.present(route, as: style, policy: policy, expecting: ReviewFlow.self, awaiting: Int.self)
+            #expect(owner._present(route, as: style, policy: policy, expecting: FixtureFlow.self) == nil)
+            let combined = owner._present(route, as: style, policy: policy, expecting: FixtureFlow.self, awaiting: Int.self)
             #expect(combined.coordinator == nil)
             #expect(await combined.result() == nil)
             #expect(await owner.present(route, as: style, policy: policy, awaiting: Int.self) == nil)
             #expect(owner.pendingModalCount == 0)
         }
-        try await check(AvailabilityReviewFlow())
-        try await check(AvailabilityReviewRoot())
-        try await check(AvailabilityReviewTabs())
-        try await check(AvailabilityReviewSplit())
+        try await check(AvailabilityFlow())
+        try await check(AvailabilityRoot())
+        try await check(AvailabilityTabs())
+        try await check(AvailabilitySplit())
     }
 
     @Test func unavailableNavigationPreservesExistingBranches() async throws {
-        let flow = AvailabilityReviewFlow().activated()
+        let flow = AvailabilityFlow().activated()
         let route = try unavailable(flow)
         let rootID = flow.stack.root?.id
         flow.route(to: route)
-        #expect(flow.route(to: route, expecting: ReviewFlow.self) == nil)
+        #expect(flow._route(to: route, expecting: FixtureFlow.self) == nil)
         #expect(await flow.route(to: route, awaiting: Int.self) == nil)
-        let combined = flow.route(to: route, expecting: ReviewFlow.self, awaiting: Int.self)
+        let combined = flow._route(to: route, expecting: FixtureFlow.self, awaiting: Int.self)
         #expect(combined.coordinator == nil)
         #expect(await combined.result() == nil)
-        await flow.routeAndWait(to: route)
+        _ = await flow.route(to: route, awaiting: Void.self)
         flow.setRoot(route)
-        #expect(flow.setRoot(route, expecting: ReviewFlow.self) == nil)
+        #expect(flow._setRoot(route, expecting: FixtureFlow.self) == nil)
         #expect(flow.stack.root?.id == rootID)
         #expect(flow.depth == 0)
 
-        let root = AvailabilityReviewRoot().activated()
+        let root = AvailabilityRoot().activated()
         let rootRoute = try unavailable(root)
         let originalRoot = root.root.root?.id
         root.setRoot(rootRoute)
-        #expect(root.setRoot(rootRoute, expecting: ReviewFlow.self) == nil)
+        #expect(root._setRoot(rootRoute, expecting: FixtureFlow.self) == nil)
         #expect(root.root.root?.id == originalRoot)
 
-        let tabs = AvailabilityReviewTabs().activated()
+        let tabs = AvailabilityTabs().activated()
         let tabRoute = try unavailable(tabs)
         let originalTabs = tabs.tabItems.tabs.map(\.id)
         tabs.appendTab(tabRoute).insertTab(tabRoute, at: 0).setTabs([tabRoute])
-        #expect(tabs.appendTab(tabRoute, expecting: ReviewFlow.self) == nil)
-        #expect(tabs.insertTab(tabRoute, at: 0, expecting: ReviewFlow.self) == nil)
+        #expect(tabs._appendTab(tabRoute, expecting: FixtureFlow.self) == nil)
+        #expect(tabs._insertTab(tabRoute, at: 0, expecting: FixtureFlow.self) == nil)
         #expect(tabs.tabItems.tabs.map(\.id) == originalTabs)
 
-        let split = AvailabilityReviewSplit().activated()
+        let split = AvailabilitySplit().activated()
         let columnRoute = try unavailable(split)
         let originalDetail = split.columns.detail?.id
         split.setDetail(columnRoute).setSidebar(columnRoute).setContent(columnRoute)
-        #expect(split.setDetail(columnRoute, expecting: ReviewFlow.self) == nil)
+        #expect(split._setDetail(columnRoute, expecting: FixtureFlow.self) == nil)
         #expect(split.columns.detail?.id == originalDetail)
         #expect(!split.columns.hasContentColumn)
     }
 
     @Test func equalPublicIDsDoNotShareOwnershipOrResults() async throws {
-        let host = RevalidationFlow()
-        let first = IdentityReviewFirst()
-        let second = IdentityReviewSecond()
-        let a = host.present(.child(first), expecting: IdentityReviewFirst.self, awaiting: Int.self)
-        let b = host.present(.child(second), as: .fullScreenCover, expecting: IdentityReviewSecond.self, awaiting: Int.self)
+        let host = ReattachFlow()
+        let first = IdentityFirst()
+        let second = IdentitySecond()
+        let a = host._present(.child(first), expecting: IdentityFirst.self, awaiting: Int.self)
+        let b = host._present(.child(second), as: .fullScreenCover, expecting: IdentitySecond.self, awaiting: Int.self)
         #expect(first.routeType == .sheet)
         #expect(second.routeType == .fullScreenCover)
         second.dismissCoordinator(returning: 7)
@@ -168,26 +168,26 @@ struct ReviewFixTests {
     @Test(arguments: ["flow", "root", "tabs", "split"], [NavigationRestorationMode.replace, .replay])
     func missingChildSnapshotsRespectRestorationMode(kind: String, mode: NavigationRestorationMode) async throws {
         let host: any Coordinatable = switch kind {
-        case "flow": RestorationReviewFlow()
-        case "root": RestorationReviewRoot()
-        case "tabs": RestorationReviewTabs()
-        default: RestorationReviewSplit()
+        case "flow": RestorationFlow()
+        case "root": RestorationRoot()
+        case "tabs": RestorationTabs()
+        default: RestorationSplit()
         }
         host.activated()
         let snapshot = try host.captureNavigationStateWithReport()
         #expect(snapshot.report.issues.contains { $0.reason == .unsupportedCoordinator })
-        let original = host.descendants(ofType: UnpersistedReviewFlow.self)
+        let original = host.descendants(ofType: UnpersistedFlow.self)
         #expect(!original.isEmpty)
-        let unaffectedTab = (host as? RestorationReviewTabs)?.tabItems.tabs.first?.id
+        let unaffectedTab = (host as? RestorationTabs)?.tabItems.tabs.first?.id
         var results: [@MainActor () async -> Int?] = []
         for child in original {
             #expect(child.depth == 1)
             child.route(to: .detail(id: 2))
-            results.append(child.present(.detail(id: 3), expecting: ReviewFlow.self, awaiting: Int.self).result)
+            results.append(child._present(.detail(id: 3), expecting: FixtureFlow.self, awaiting: Int.self).result)
         }
         try host.restoreNavigationState(from: snapshot.data, mode: mode)
         host.activated()
-        let restored = host.descendants(ofType: UnpersistedReviewFlow.self)
+        let restored = host.descendants(ofType: UnpersistedFlow.self)
         #expect(restored.count == original.count)
         for (old, current) in zip(original, restored) {
             if mode == .replace {
@@ -204,7 +204,7 @@ struct ReviewFixTests {
             }
         }
         for result in results { #expect(await result() == nil) }
-        if let tabs = host as? RestorationReviewTabs {
+        if let tabs = host as? RestorationTabs {
             #expect(tabs.tabItems.tabs.first?.id == unaffectedTab)
             #expect(tabs.selectedTabIndex == 1)
         }

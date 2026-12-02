@@ -54,10 +54,10 @@ private struct HostedRootStateView: View {
 final class HostedTabs: TabCoordinatable {
     var tabItems = TabItems<HostedTabs>(tabs: [.form, .other])
     let appearances = HostedAppearances()
-    func form() -> (some View, some View) {
+    @Route func form() -> (some View, some View) {
         (HostedStatefulView(name: "form", appearances: appearances), Label("Form", systemImage: "pencil"))
     }
-    func other() -> (some View, some View) { (Text("Other"), Label("Other", systemImage: "star")) }
+    @Route func other() -> (some View, some View) { (Text("Other"), Label("Other", systemImage: "star")) }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -65,11 +65,11 @@ final class HostedFlow: FlowCoordinatable {
     var stack: FlowStack<HostedFlow>
     let appearances = HostedAppearances()
     init(seeded: Bool = false) { stack = FlowStack(root: .home, pushing: seeded ? [.detail] : []) }
-    func home() -> some View { HostedStatefulView(name: "home", appearances: appearances) }
-    func detail() -> some View { HostedStatefulView(name: "detail", appearances: appearances) }
-    func modal(name: String) -> some View { HostedStatefulView(name: name, appearances: appearances) }
-    func child(_ child: any Coordinatable) -> any Coordinatable { child }
-    func statefulRoot(record: Int) -> some View { HostedRootStateView(record: record, appearances: appearances) }
+    @Route func home() -> some View { HostedStatefulView(name: "home", appearances: appearances) }
+    @Route func detail() -> some View { HostedStatefulView(name: "detail", appearances: appearances) }
+    @Route func modal(name: String) -> some View { HostedStatefulView(name: name, appearances: appearances) }
+    @Route func child(_ child: any Coordinatable) -> any Coordinatable { child }
+    @Route func statefulRoot(record: Int) -> some View { HostedRootStateView(record: record, appearances: appearances) }
 }
 
 @MainActor
@@ -134,8 +134,8 @@ private struct HostedCoordinatorChrome: View {
 private final class HostedCustomizedFlow: FlowCoordinatable {
     var stack = FlowStack<HostedCustomizedFlow>(root: .home)
     let readings = HostedChromeReadings()
-    func home() -> some View { Text("Home") }
-    func detail() -> some View { Text("Detail") }
+    @Route func home() -> some View { Text("Home") }
+    @Route func detail() -> some View { Text("Detail") }
 }
 
 private extension HostedCustomizedFlow {
@@ -252,7 +252,7 @@ struct HostedNavigationTests {
 
     @Test func pushedTabRootWrapperRendersNestedDetail() async {
         let leaf = HostedFlow()
-        let tabs = RevalidationTabs(RevalidationRoot(leaf))
+        let tabs = ReattachTabs(ReattachRoot(leaf))
         let outer = HostedFlow()
         outer.route(to: .child(tabs))
         outer.activated()
@@ -265,7 +265,7 @@ struct HostedNavigationTests {
 #if os(iOS)
     @Test func pushedWrapperCanBeReusedAsSheet() async throws {
         let leaf = HostedFlow()
-        let wrapper = RevalidationRoot(leaf).activated()
+        let wrapper = ReattachRoot(leaf).activated()
         let outer = HostedFlow()
         outer.route(to: .child(wrapper))
         leaf.route(to: .detail)

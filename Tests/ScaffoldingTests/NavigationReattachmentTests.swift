@@ -4,37 +4,37 @@ import ScaffoldingTesting
 @testable import Scaffolding
 
 @MainActor @Observable @Scaffoldable
-final class RevalidationFlow: FlowCoordinatable {
-    var stack: FlowStack<RevalidationFlow>
+final class ReattachFlow: FlowCoordinatable {
+    var stack: FlowStack<ReattachFlow>
     init(root child: (any Coordinatable)? = nil) {
         stack = FlowStack(root: child.map { .child($0) } ?? .screen(0))
     }
-    func screen(_ id: Int) -> some View { Text("\(id)") }
-    func child(_ value: any Coordinatable) -> any Coordinatable { value }
+    @Route func screen(_ id: Int) -> some View { Text("\(id)") }
+    @Route func child(_ value: any Coordinatable) -> any Coordinatable { value }
 }
 
 @MainActor @Observable @Scaffoldable
-final class RevalidationRoot: RootCoordinatable {
-    var root: Root<RevalidationRoot>
+final class ReattachRoot: RootCoordinatable {
+    var root: Root<ReattachRoot>
     init(_ value: any Coordinatable) { root = Root(root: .child(value)) }
-    func child(_ value: any Coordinatable) -> any Coordinatable { value }
-    func empty() -> some View { EmptyView() }
+    @Route func child(_ value: any Coordinatable) -> any Coordinatable { value }
+    @Route func empty() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
-final class RevalidationTabs: TabCoordinatable {
-    var tabItems: TabItems<RevalidationTabs>
+final class ReattachTabs: TabCoordinatable {
+    var tabItems: TabItems<ReattachTabs>
     init(_ value: any Coordinatable) { tabItems = TabItems(tabs: [.child(value)]) }
-    func child(_ value: any Coordinatable) -> (any Coordinatable, some View) { (value, Text("Tab")) }
-    func empty() -> some View { EmptyView() }
+    @Route func child(_ value: any Coordinatable) -> (any Coordinatable, some View) { (value, Text("Tab")) }
+    @Route func empty() -> some View { EmptyView() }
 }
 
 @MainActor @Suite("Navigation reattachment regressions", .serialized)
-struct RevalidationProbeTests {
+struct NavigationReattachmentTests {
     @Test func coldRootWrapperRoutesCorrectly() {
-        let leaf = RevalidationFlow()
-        let wrapper = RevalidationRoot(leaf)
-        let outer = RevalidationFlow()
+        let leaf = ReattachFlow()
+        let wrapper = ReattachRoot(leaf)
+        let outer = ReattachFlow()
         outer.route(to: .child(wrapper))
         outer.activated()
         leaf.route(to: .screen(1))
@@ -43,9 +43,9 @@ struct RevalidationProbeTests {
     }
 
     @Test func directFlowTabRoutesCorrectly() {
-        let leaf = RevalidationFlow()
-        let tabs = RevalidationTabs(leaf)
-        let outer = RevalidationFlow()
+        let leaf = ReattachFlow()
+        let tabs = ReattachTabs(leaf)
+        let outer = ReattachFlow()
         outer.route(to: .child(tabs))
         outer.activated()
         leaf.route(to: .screen(1))
@@ -55,10 +55,10 @@ struct RevalidationProbeTests {
     }
 
     @Test func dynamicallyAddedTabReleasesPayload() {
-        let tabs = RevalidationTabs(RevalidationFlow()).activated()
-        weak var weakChild: RevalidationFlow?
+        let tabs = ReattachTabs(ReattachFlow()).activated()
+        weak var weakChild: ReattachFlow?
         do {
-            let child = RevalidationFlow()
+            let child = ReattachFlow()
             weakChild = child
             tabs.appendTab(.child(child))
         }
@@ -67,10 +67,10 @@ struct RevalidationProbeTests {
     }
 
     @Test func pushedTabsTraverseRootWrapper() {
-        let leaf = RevalidationFlow()
-        let wrapper = RevalidationRoot(leaf)
-        let tabs = RevalidationTabs(wrapper)
-        let outer = RevalidationFlow()
+        let leaf = ReattachFlow()
+        let wrapper = ReattachRoot(leaf)
+        let tabs = ReattachTabs(wrapper)
+        let outer = ReattachFlow()
         outer.route(to: .child(tabs))
         outer.activated()
         leaf.route(to: .screen(1))
@@ -81,9 +81,9 @@ struct RevalidationProbeTests {
     }
 
     @Test func preactivatedWrapperAdoptsNavigationLayer() {
-        let leaf = RevalidationFlow()
-        let wrapper = RevalidationRoot(leaf).activated()
-        let outer = RevalidationFlow()
+        let leaf = ReattachFlow()
+        let wrapper = ReattachRoot(leaf).activated()
+        let outer = ReattachFlow()
         outer.route(to: .child(wrapper))
         leaf.route(to: .screen(1))
         #expect(leaf.hasLayerNavigationCoordinatable)
@@ -91,9 +91,9 @@ struct RevalidationProbeTests {
     }
 
     @Test func reusedWrapperAdoptsIndependentNavigationLayer() {
-        let leaf = RevalidationFlow()
-        let wrapper = RevalidationRoot(leaf)
-        let outer = RevalidationFlow()
+        let leaf = ReattachFlow()
+        let wrapper = ReattachRoot(leaf)
+        let outer = ReattachFlow()
         outer.route(to: .child(wrapper))
         outer.activated()
         outer.pop()
@@ -103,7 +103,7 @@ struct RevalidationProbeTests {
     }
 
     @Test func dismissPresentedModalClosesTheVisibleSheet() throws {
-        let flow = RevalidationFlow()
+        let flow = ReattachFlow()
         flow.present(.screen(1))
         flow.present(.screen(2))
         let visible = try #require(flow.modalDestinations(for: .sheet).first)
@@ -112,31 +112,31 @@ struct RevalidationProbeTests {
     }
 
     @Test func tabMembershipBeforeActivation() {
-        let tabs = RevalidationTabs(RevalidationFlow())
+        let tabs = ReattachTabs(ReattachFlow())
         #expect(tabs.isInTabItems(.child))
         _ = tabs.badge(for: .child)
         #expect(tabs.isInTabItems(.child))
     }
 
     @Test func tabsReleaseRemovedInitialRoutePayload() {
-        weak var weakChild: RevalidationFlow?
-        let tabs: RevalidationTabs
+        weak var weakChild: ReattachFlow?
+        let tabs: ReattachTabs
         do {
-            let child = RevalidationFlow()
+            let child = ReattachFlow()
             weakChild = child
-            tabs = RevalidationTabs(child).activated()
+            tabs = ReattachTabs(child).activated()
         }
         tabs.removeFirstTab(.child)
         #expect(weakChild == nil)
     }
 
     @Test func poppedChildStillCanUseDestinationAfterBeingReusedAsRoot() throws {
-        let child = RevalidationFlow()
-        let outer = RevalidationFlow()
+        let child = ReattachFlow()
+        let outer = ReattachFlow()
         outer.present(.child(child))
         child.activated()
         outer.dismissModal()
-        let top = RevalidationRoot(child).activated()
+        let top = ReattachRoot(child).activated()
         let destination = try #require(child.stack.root)
         #expect(!destination.resolution.didResolve)
         #expect(destination.presentationType == .root)

@@ -6,12 +6,12 @@ import Scaffolding
 private final class SendingRouteFlow: FlowCoordinatable {
     var stack = FlowStack<SendingRouteFlow>(root: .home)
     var received: [String] = []
-    func home() -> some View { EmptyView() }
-    func detail(value: sending String = "default") -> some View {
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(value: sending String = "default") -> some View {
         received.append(value)
         return Text(value)
     }
-    func child(value: sending String) -> any Coordinatable {
+    @Route func child(value: sending String) -> any Coordinatable {
         SendingChildFlow(title: value)
     }
 }
@@ -21,7 +21,7 @@ private final class SendingChildFlow: FlowCoordinatable {
     let title: String
     var stack = FlowStack<SendingChildFlow>(root: .home)
     init(title: String) { self.title = title }
-    func home() -> some View { Text(title) }
+    @Route func home() -> some View { Text(title) }
 }
 
 @MainActor @Suite("Sending route payloads")
@@ -38,7 +38,7 @@ struct SendingRouteTests {
 
     @Test func sendingPayloadReachesADeferredChildFactory() throws {
         let flow = SendingRouteFlow()
-        let child = try #require(flow.route(to: .child(value: "child"), expecting: SendingChildFlow.self))
+        let child = try #require(flow._route(to: .child(value: "child"), expecting: SendingChildFlow.self))
         #expect(child.title == "child")
     }
 

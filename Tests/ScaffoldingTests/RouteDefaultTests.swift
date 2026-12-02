@@ -3,17 +3,17 @@ import Testing
 import Scaffolding
 
 @MainActor @Observable @Scaffoldable(codable: true)
-public final class DefaultReviewFlow: FlowCoordinatable {
+public final class DefaultFlow: FlowCoordinatable {
     static var defaultID = 42
     static var evaluations = 0
-    public var stack = FlowStack<DefaultReviewFlow>(root: .home)
+    public var stack = FlowStack<DefaultFlow>(root: .home)
 
-    func home() -> some View { EmptyView() }
-    func detail(id: Int = defaultID) -> some View { Text("\(id)") }
-    func labels(a: Int = nextID(), required: String, b: Int = defaultID) -> some View { EmptyView() }
-    func positional(_ a: Int = 1, _ b: Int = 2) -> some View { EmptyView() }
-    func mixed(_ a: Int = 1, label: String = "default", _ b: Int = 2) -> some View { EmptyView() }
-    func source(line: Int = #line, file: String = #fileID) -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func detail(id: Int = defaultID) -> some View { Text("\(id)") }
+    @Route func labels(a: Int = nextID(), required: String, b: Int = defaultID) -> some View { EmptyView() }
+    @Route func positional(_ a: Int = 1, _ b: Int = 2) -> some View { EmptyView() }
+    @Route func mixed(_ a: Int = 1, label: String = "default", _ b: Int = 2) -> some View { EmptyView() }
+    @Route func source(line: Int = #line, file: String = #fileID) -> some View { EmptyView() }
 
     static func nextID() -> Int {
         evaluations += 1
@@ -22,37 +22,37 @@ public final class DefaultReviewFlow: FlowCoordinatable {
 }
 
 @MainActor @Observable @Scaffoldable
-public final class ClosureDefaultReviewFlow: FlowCoordinatable {
+public final class ClosureDefaultFlow: FlowCoordinatable {
     public typealias Callback = @MainActor () -> Int
-    public var stack = FlowStack<ClosureDefaultReviewFlow>(root: .home)
-    func home() -> some View { EmptyView() }
-    func handler(id: Int = DefaultReviewFlow.defaultID, callback: @escaping @MainActor () -> Int = { 7 }) -> some View { EmptyView() }
-    func autoclosure(value: @autoclosure @MainActor () -> Int = DefaultReviewFlow.defaultID) -> some View { Text("\(value())") }
-    func aliasHandler(id: Int = 42, callback: @escaping Callback = { 7 }) -> some View { EmptyView() }
+    public var stack = FlowStack<ClosureDefaultFlow>(root: .home)
+    @Route func home() -> some View { EmptyView() }
+    @Route func handler(id: Int = DefaultFlow.defaultID, callback: @escaping @MainActor () -> Int = { 7 }) -> some View { EmptyView() }
+    @Route func autoclosure(value: @autoclosure @MainActor () -> Int = DefaultFlow.defaultID) -> some View { Text("\(value())") }
+    @Route func aliasHandler(id: Int = 42, callback: @escaping Callback = { 7 }) -> some View { EmptyView() }
 }
 
 @MainActor @Suite("Generated route defaults", .serialized)
 struct RouteDefaultTests {
     @Test func isolatedDefaultsAreEvaluatedWhenConstructingTheRoute() throws {
-        defer { DefaultReviewFlow.defaultID = 42 }
-        DefaultReviewFlow.defaultID = 51
-        let first = DefaultReviewFlow.Destinations.detail()
-        DefaultReviewFlow.defaultID = 61
-        let second = DefaultReviewFlow.Destinations.detail()
+        defer { DefaultFlow.defaultID = 42 }
+        DefaultFlow.defaultID = 51
+        let first = DefaultFlow.Destinations.detail()
+        DefaultFlow.defaultID = 61
+        let second = DefaultFlow.Destinations.detail()
         if case .detail(let id) = first { #expect(id == 51) }
         else { Issue.record("Wrong route") }
         if case .detail(let id) = second { #expect(id == 61) }
         else { Issue.record("Wrong route") }
         // Stored payloads and the synthesized Codable representation stay intact.
         let data = try JSONEncoder().encode(first)
-        let copy = try JSONDecoder().decode(DefaultReviewFlow.Destinations.self, from: data)
+        let copy = try JSONDecoder().decode(DefaultFlow.Destinations.self, from: data)
         if case .detail(let id) = copy { #expect(id == 51) }
         else { Issue.record("Wrong decoded route") }
     }
 
     @Test func labeledDefaultsSupportEveryOmissionWithoutExtraEvaluation() {
-        DefaultReviewFlow.evaluations = 0
-        let routes: [DefaultReviewFlow.Destinations] = [
+        DefaultFlow.evaluations = 0
+        let routes: [DefaultFlow.Destinations] = [
             .labels(required: "both"),
             .labels(a: 9, required: "last"),
             .labels(required: "first", b: 8),
@@ -64,17 +64,17 @@ struct RouteDefaultTests {
             #expect(a == values.0)
             #expect(b == values.1)
         }
-        #expect(DefaultReviewFlow.evaluations == 2)
+        #expect(DefaultFlow.evaluations == 2)
     }
 
     @Test func unlabeledDefaultsKeepLeftToRightArgumentMatching() {
-        let routes: [DefaultReviewFlow.Destinations] = [.positional(), .positional(9), .positional(9, 8)]
+        let routes: [DefaultFlow.Destinations] = [.positional(), .positional(9), .positional(9, 8)]
         for (route, values) in zip(routes, [(1, 2), (9, 2), (9, 8)]) {
             guard case .positional(let a, let b) = route else { Issue.record("Wrong route"); continue }
             #expect(a == values.0)
             #expect(b == values.1)
         }
-        let mixed: [DefaultReviewFlow.Destinations] = [
+        let mixed: [DefaultFlow.Destinations] = [
             .mixed(), .mixed(9), .mixed(label: "x"), .mixed(label: "x", 8),
             .mixed(9, label: "x"), .mixed(9, 8), .mixed(9, label: "x", 8),
         ]
@@ -90,14 +90,14 @@ struct RouteDefaultTests {
 
     @Test func sourceLocationDefaultsReferToTheCaller() {
         let expectedLine = #line + 1
-        let route = DefaultReviewFlow.Destinations.source()
+        let route = DefaultFlow.Destinations.source()
         guard case .source(let line, let file) = route else { Issue.record("Wrong route"); return }
         #expect(line == expectedLine)
         #expect(file == #fileID)
     }
 
     @Test func closuresAndAutoclosuresRemainStoredClosures() {
-        let routes: [ClosureDefaultReviewFlow.Destinations] = [
+        let routes: [ClosureDefaultFlow.Destinations] = [
             .handler(), .handler(id: 8), .handler(callback: { 9 }), .handler(id: 8, callback: { 9 }),
         ]
         for (route, values) in zip(routes, [(42, 7), (8, 7), (42, 9), (8, 9)]) {
@@ -105,11 +105,11 @@ struct RouteDefaultTests {
             #expect(id == values.0)
             #expect(callback() == values.1)
         }
-        guard case .autoclosure(let value) = ClosureDefaultReviewFlow.Destinations.autoclosure() else {
+        guard case .autoclosure(let value) = ClosureDefaultFlow.Destinations.autoclosure() else {
             Issue.record("Wrong route"); return
         }
         #expect(value() == 42)
-        let aliased: [ClosureDefaultReviewFlow.Destinations] = [.aliasHandler(), .aliasHandler(callback: { 9 })]
+        let aliased: [ClosureDefaultFlow.Destinations] = [.aliasHandler(), .aliasHandler(callback: { 9 })]
         for (route, expected) in zip(aliased, [7, 9]) {
             guard case .aliasHandler(let id, let callback) = route else { Issue.record("Wrong route"); continue }
             #expect(id == 42)

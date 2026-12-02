@@ -5,19 +5,19 @@ import Scaffolding
 @MainActor @Observable @Scaffoldable(codable: true)
 final class ConditionalCoordinator: FlowCoordinatable {
     var stack = FlowStack<ConditionalCoordinator>(root: .home)
-    func home() -> some View { EmptyView() }
+    @Route func home() -> some View { EmptyView() }
 #if os(macOS)
-    func platform(_ number: Int) -> some View { Text("Mac \(number)") }
+    @Route func platform(_ number: Int) -> some View { Text("Mac \(number)") }
 #elseif os(iOS)
-    func platform(_ number: Int) -> some View { Text("iOS \(number)") }
+    @Route func platform(_ number: Int) -> some View { Text("iOS \(number)") }
 #else
-    func platform(_ number: Int) -> some View { Text("Other \(number)") }
+    @Route func platform(_ number: Int) -> some View { Text("Other \(number)") }
 #endif
 #if os(macOS) || os(iOS)
 #if DEBUG
-    func nested() -> some View { Text("Debug") }
+    @Route func nested() -> some View { Text("Debug") }
 #else
-    func nested() -> some View { Text("Release") }
+    @Route func nested() -> some View { Text("Release") }
 #endif
 #endif
 }

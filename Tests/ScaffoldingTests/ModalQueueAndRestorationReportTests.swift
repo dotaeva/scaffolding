@@ -6,31 +6,31 @@ import ScaffoldingTesting
 @MainActor @Observable @Scaffoldable(codable: true)
 final class ReportingFlow: FlowCoordinatable {
     var stack = FlowStack<ReportingFlow>(root: .home)
-    func home() -> some View { EmptyView() }
-    func number(_ value: Double) -> some View { Text("\(value)") }
-    func unsupported() -> any Coordinatable { RevalidationFlow() }
+    @Route func home() -> some View { EmptyView() }
+    @Route func number(_ value: Double) -> some View { Text("\(value)") }
+    @Route func unsupported() -> any Coordinatable { ReattachFlow() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    func future() -> some View { EmptyView() }
+    @Route func future() -> some View { EmptyView() }
 }
 
-@MainActor @Suite("API improvements", .timeLimit(.minutes(1)))
-struct APIImprovementTests {
+@MainActor @Suite("Modal queues, restoration reports, and animation scopes", .timeLimit(.minutes(1)))
+struct ModalQueueAndRestorationReportTests {
     @Test func genericModalCapabilityDispatchesForEveryFamily() async throws {
         func check<C: Coordinatable>(_ owner: C, _ route: C.Destinations) async throws {
-            let (child, result) = owner.present(route, expecting: ReviewFlow.self, awaiting: Int.self)
+            let (child, result) = owner._present(route, expecting: FixtureFlow.self, awaiting: Int.self)
             #expect(owner.isPresentingModal)
             try #require(child).dismissCoordinator(returning: 42)
             #expect(await result() == 42)
             #expect(!owner.isPresentingModal)
         }
-        try await check(ReviewFlow(), .child)
-        try await check(ReviewRoot(), .child(id: 1))
-        try await check(ReviewTabs(), .child(id: 1))
-        try await check(ReviewSplit(), .child(id: 1))
+        try await check(FixtureFlow(), .child)
+        try await check(FixtureRoot(), .child(id: 1))
+        try await check(FixtureTabs(), .child(id: 1))
+        try await check(FixtureSplit(), .child(id: 1))
     }
 
     @Test func selectedTabQueriesResolveInitialAndDynamicState() {
-        let tabs = RevalidationTabs(RevalidationFlow())
+        let tabs = ReattachTabs(ReattachFlow())
         #expect(tabs.selectedTabIndex == 0)
         #expect(tabs.selectedTabDestination == .child)
         tabs.appendTab(.empty)
@@ -44,7 +44,7 @@ struct APIImprovementTests {
     }
 
     @Test func modalQueuePreservesOrderAcrossStylesAndCancellation() {
-        let flow = RevalidationFlow()
+        let flow = ReattachFlow()
         flow.present(.screen(1), as: .fullScreenCover)
         flow.present(.screen(2), as: .sheet)
         let first = flow.presentationQueue[0].id
@@ -61,9 +61,9 @@ struct APIImprovementTests {
     }
 
     @Test func modalSelfDismissalPreservesQueuedSiblings() async throws {
-        let flow = RevalidationFlow()
-        let child = RevalidationFlow()
-        let first = flow.present(.child(child), expecting: RevalidationFlow.self, awaiting: Int.self)
+        let flow = ReattachFlow()
+        let child = ReattachFlow()
+        let first = flow._present(.child(child), expecting: ReattachFlow.self, awaiting: Int.self)
         flow.present(.screen(2))
         let queuedID = try #require(flow.stack.destinations.last).id
         child.dismissCoordinator(returning: 7)
@@ -76,10 +76,10 @@ struct APIImprovementTests {
     }
 
     @Test func pendingCountsUseTheSharedFlowHost() {
-        let child = RevalidationFlow()
-        let flow = RevalidationFlow()
+        let child = ReattachFlow()
+        let flow = ReattachFlow()
         flow.present(.screen(1))
-        flow.route(to: .child(RevalidationRoot(child)))
+        flow.route(to: .child(ReattachRoot(child)))
         flow.activated()
         child.present(.screen(2))
         #expect(child.pendingModalCount == 1)
