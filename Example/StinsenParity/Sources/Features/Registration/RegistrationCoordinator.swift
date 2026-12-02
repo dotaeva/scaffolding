@@ -20,9 +20,9 @@ final class RegistrationCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func username() -> some View { makeUsername() }
+    @Route func username() -> some View { makeUsername() }
 
-    func password(username: String) -> some View { makePassword(username: username) }
+    @Route func password(username: String) -> some View { makePassword(username: username) }
 }
 
 // MARK: - Steps

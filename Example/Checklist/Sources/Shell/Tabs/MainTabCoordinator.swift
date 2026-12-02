@@ -30,39 +30,40 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
     // The route table: one line per destination, with the bodies in
     // MainTabCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
+    // @Route names the tab's child, so `selectFirstTab(.today)`
+    // returns a `TodayCoordinator?`.
 
-    func today() -> (any Coordinatable, some View) { makeToday() }
+    @Route func today() -> (TodayCoordinator, some View) { makeToday() }
 
-    func lists() -> (any Coordinatable, some View) { makeLists() }
+    @Route func lists() -> (ListsCoordinator, some View) { makeLists() }
 
-    func search() -> (any Coordinatable, some View, TabRole) { makeSearch() }
+    @Route func search() -> (SearchCoordinator, some View, TabRole) { makeSearch() }
 
-    func playground() -> (any Coordinatable, some View) { makePlayground() }
+    @Route func playground() -> (PlaygroundCoordinator, some View) { makePlayground() }
 
-    func settings() -> (any Coordinatable, some View) { makeSettings() }
+    @Route func settings() -> (SettingsCoordinator, some View) { makeSettings() }
 
-    func stats() -> (any Coordinatable, some View) { makeStats() }
+    @Route func stats() -> (any Coordinatable, some View) { makeStats() }
 
-    func statsLocked() -> some View { makeStatsLocked() }
+    @Route func statsLocked() -> some View { makeStatsLocked() }
 }
 
 // MARK: - Selection interception
 
 extension MainTabCoordinator {
     /// Fires for UI-driven selection only — `selectFirstTab`,
-    /// `select(index:)`, and deep links bypass it. Returns `Bool`, so the
-    /// macro never tracks it.
+    /// `select(index:)`, and deep links bypass it.
     func shouldSelect(tab: Destinations.Meta, isReselection: Bool) -> Bool {
         if isReselection {
             // Re-tap of the current tab pops its flow to the root; the
-            // typed closure hands over that tab's child coordinator.
+            // typed route returns that tab's child coordinator.
             switch tab {
-            case .today: selectFirstTab(.today) { (c: TodayCoordinator) in c.popToRoot() }
-            case .lists: selectFirstTab(.lists) { (c: ListsCoordinator) in c.popToRoot() }
-            case .search: selectFirstTab(.search) { (c: SearchCoordinator) in c.popToRoot() }
-            case .playground: selectFirstTab(.playground) { (c: PlaygroundCoordinator) in c.popToRoot() }
-            case .settings: selectFirstTab(.settings) { (c: SettingsCoordinator) in c.popToRoot() }
+            case .today: selectFirstTab(.today)?.popToRoot()
+            case .lists: selectFirstTab(.lists)?.popToRoot()
+            case .search: selectFirstTab(.search)?.popToRoot()
+            case .playground: selectFirstTab(.playground)?.popToRoot()
+            case .settings: selectFirstTab(.settings)?.popToRoot()
             default: break
             }
             return true // ignored for re-taps — there is no change to veto

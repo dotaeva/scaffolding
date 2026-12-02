@@ -19,7 +19,7 @@ struct PlaygroundStateSection: View {
                 tile("isPresentingModal", String(coordinator.isPresentingModal))
                 tile("flow.routeType", caseLabel(coordinator.routeType))
                 tile("screen.routeType", caseLabel(destination.routeType))
-                tile("onDismiss count", "\(coordinator.dismissals)")
+                tile("awaits resumed", "\(coordinator.dismissals)")
                 tile("last result", coordinator.lastResult ?? "—")
             }
             .padding(.vertical, 4)

@@ -35,21 +35,18 @@ final class OnboardingCoordinator: @MainActor TabCoordinatable {
     // The route table: one line per destination, with the bodies in
     // OnboardingCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
     // (some View, some View) ⇒ a view-only tab plus its label.
 
-    func welcome() -> (some View, some View) { makeWelcome() }
+    @Route func welcome() -> (some View, some View) { makeWelcome() }
 
-    func preferences() -> (some View, some View) { makePreferences() }
+    @Route func preferences() -> (some View, some View) { makePreferences() }
 
-    func ready() -> (some View, some View) { makeReady() }
+    @Route func ready() -> (some View, some View) { makeReady() }
 
-    // Genuinely needs @ScaffoldingIgnored: declared in the class body and
-    // returning `some View`, so the macro would otherwise emit a bogus
-    // `.customize` destination. (Other coordinators declare it in an
-    // extension, where the macro never looks — both placements appear in
-    // this app on purpose.)
-    @ScaffoldingIgnored
+    // Unmarked, so not a route: only @Route functions become destinations.
+    // (Other coordinators declare it in an extension — both placements
+    // appear in this app on purpose.)
     func customize(_ view: AnyView) -> some View {
         #if os(iOS)
         view
@@ -65,9 +62,6 @@ final class OnboardingCoordinator: @MainActor TabCoordinatable {
 // MARK: - Page labels
 
 extension OnboardingCoordinator {
-    /// In an extension, so the macro never sees this `some View` helper —
-    /// no `@ScaffoldingIgnored` required, unlike `customize` above.
-    ///
     /// iOS pages must carry **no** label: the paged index view reuses tab
     /// images as its indicators, which replaces the page dots with icons.
     /// macOS has no page style, so there the label names the tab.
@@ -81,7 +75,7 @@ extension OnboardingCoordinator {
 }
 
 // MARK: - Pages
-// Void return types are never macro-tracked — no attribute needed.
+// Actions carry no @Route, so they are never routes.
 
 extension OnboardingCoordinator {
     func showPreferences() { turnPage(to: .preferences) }

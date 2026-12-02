@@ -33,15 +33,16 @@ struct TestbedTests {
         #expect(testbed.depth == 1)
     }
 
-    @Test("onDismiss fires exactly once per popped screen")
-    func onDismissCountsRemovals() {
+    @Test("an awaited push resumes exactly once when its screen is popped")
+    func awaitedPushResumesOnce() async {
         let testbed = makeTestbed()
-        testbed.pushScreen()
-        testbed.pushScreen()
+        testbed.awaitPush()
+        await waitUntil { testbed.depth == 1 }
 
         testbed.popToRoot()
+        testbed.popToRoot()   // already at the root: nothing more to resolve
 
-        #expect(testbed.dismissals == 2)
+        await waitUntil { testbed.dismissals == 1 }
         #expect(testbed.depth == 0)
     }
 

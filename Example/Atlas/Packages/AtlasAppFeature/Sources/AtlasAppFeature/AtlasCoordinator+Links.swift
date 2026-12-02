@@ -26,16 +26,15 @@ extension AtlasCoordinator {
         session.dismissMessage()
         switch layout {
         case .tabs:
-            withWorkspace { (tabs: TabShellCoordinator) in tabs.openJourney(id) }
+            resolveWorkspace(TabShellCoordinator.self)?.openJourney(id)
         case .split:
-            withWorkspace { (split: SplitShellCoordinator) in
-                split.selectSection(.saved)
-                split.openJourney(id)
-            }
+            guard let split = resolveWorkspace(SplitShellCoordinator.self) else { return }
+            split.selectSection(.saved)
+            split.openJourney(id)
         }
     }
 
-    /// Walks the tree with typed handles, including from the welcome screen.
+    /// Walks the tree through typed routes, including from the welcome screen.
     private func open(_ link: AtlasLink) {
         store.markStarted()
         session.dismissMessage()
@@ -43,34 +42,33 @@ extension AtlasCoordinator {
         case let .place(id, highlights):
             switch layout {
             case .tabs:
-                withWorkspace { (tabs: TabShellCoordinator) in
-                    tabs.selectFirstTab(.discover) { (explore: ExploreCoordinator) in
-                        explore.popToRoot()
-                        explore.route(to: .place(id: id)) { (place: PlaceCoordinator) in
-                            if highlights { place.showHighlights() }
-                        }
-                    }
-                }
+                let explore = resolveWorkspace(TabShellCoordinator.self)?.selectFirstTab(.discover)
+                explore?.popToRoot()
+                let place = explore?.route(to: .place(id: id))
+                if highlights { place?.showHighlights() }
             case .split:
-                withWorkspace { (split: SplitShellCoordinator) in
-                    split.selectSection(.discover)
-                    split.setDetail(.place(id: id)) { (place: PlaceCoordinator) in
-                        if highlights { place.showHighlights() }
-                    }
-                    split.setPreferredCompactColumn(.detail)
-                }
+                guard let split = resolveWorkspace(SplitShellCoordinator.self) else { return }
+                split.selectSection(.discover)
+                let place = split.setDetail(.place(id: id))
+                if highlights { place?.showHighlights() }
+                split.setPreferredCompactColumn(.detail)
             }
         }
     }
 
-    /// Resolve the current shell for this action; only replace the root when
-    /// entering from Welcome. Replacing a split view during window startup
-    /// also replaces the native toolbar host while it is being installed.
-    private func withWorkspace<T: Coordinatable>(_ action: @escaping @MainActor (T) -> Void) {
-        if let workspace = hierarchySnapshot().first(where: { $0.role == .root })?.coordinator as? T {
-            action(workspace)
-        } else {
-            setRoot(.workspace(layout: layout), action)
-        }
+    /// Resolve the current shell; only replace the root when entering from
+    /// Welcome. Replacing a split view during window startup also replaces
+    /// the native toolbar host while it is being installed.
+    ///
+    /// `.workspace(layout:)` builds either shell, so it cannot be a typed
+    /// route; the shell is read back from the hierarchy instead.
+    private func resolveWorkspace<T: Coordinatable>(_ type: T.Type) -> T? {
+        if let current = currentRoot as? T { return current }
+        setRoot(.workspace(layout: layout))
+        return currentRoot as? T
+    }
+
+    private var currentRoot: (any Coordinatable)? {
+        hierarchySnapshot().first { $0.role == .root }?.coordinator
     }
 }

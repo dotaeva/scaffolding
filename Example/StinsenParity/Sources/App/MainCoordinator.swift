@@ -35,16 +35,16 @@ final class MainCoordinator: @MainActor RootCoordinatable {
         self.root = Root<MainCoordinator>(
             root: auth.currentUser.map { .authenticated(user: $0) } ?? .unauthenticated
         )
-        setRootTransitionAnimation(.smooth(duration: 0.3))
+        setTransitionAnimation(.smooth(duration: 0.3))
     }
 
     // MARK: Routes
     // The route table: one line per destination, with the bodies in
     // MainCoordinator+Factory.swift. These declarations have to stay in
     // the class body — @Scaffoldable scans only the class declaration, so
-    // a route moved to an extension is silently untracked.
+    // a route moved to an extension generates no case.
 
-    func unauthenticated() -> any Coordinatable { makeUnauthenticated() }
+    @Route func unauthenticated() -> any Coordinatable { makeUnauthenticated() }
 
-    func authenticated(user: User) -> any Coordinatable { makeAuthenticated(user: user) }
+    @Route func authenticated(user: User) -> any Coordinatable { makeAuthenticated(user: user) }
 }

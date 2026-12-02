@@ -14,10 +14,10 @@ final class PlaygroundChildCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // PlaygroundChildCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func child() -> some View { makeChild() }
-    func grandchild() -> some View { makeGrandchild() }
+    @Route func child() -> some View { makeChild() }
+    @Route func grandchild() -> some View { makeGrandchild() }
 }
 
 // MARK: - Navigation

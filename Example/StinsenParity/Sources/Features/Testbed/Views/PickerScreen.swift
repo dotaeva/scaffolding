@@ -1,10 +1,9 @@
 import SwiftUI
 import Scaffolding
 
-/// Returns a number to whoever is awaiting it. Its coordinator opted out
-/// of environment injection, so it arrives through `init`.
+/// Returns a number to whoever is awaiting it.
 struct PickerScreen: View {
-    let coordinator: PickerCoordinator
+    @Environment(PickerCoordinator.self) private var coordinator
 
     var body: some View {
         VStack(spacing: 16) {

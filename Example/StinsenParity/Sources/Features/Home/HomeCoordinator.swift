@@ -18,7 +18,7 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func home() -> some View { makeHome() }
+    @Route func home() -> some View { makeHome() }
 }
 
 // MARK: - Cross-section navigation

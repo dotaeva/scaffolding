@@ -26,20 +26,19 @@ extension AuthenticatedCoordinator {
 
     /// Pops one tab's flow back to its root.
     ///
-    /// Each tab hosts a different coordinator type, so the typed
-    /// trailing-closure overload is used once per case — that closure
-    /// only fires if the resolved child casts to the named type, which is
-    /// what keeps this honest.
+    /// Each tab hosts a different coordinator type. The tab routes are
+    /// typed (`@Route`), so each `selectFirstTab` returns its
+    /// own child type — hence one line per case.
     func popTabToRoot(_ tab: Destinations.Meta) {
         switch tab {
         case .home:
-            selectFirstTab(.home) { (home: HomeCoordinator) in home.popToRoot() }
+            selectFirstTab(.home)?.popToRoot()
         case .todos:
-            selectFirstTab(.todos) { (todos: TodosCoordinator) in todos.popToRoot() }
+            selectFirstTab(.todos)?.popToRoot()
         case .profile:
-            selectFirstTab(.profile) { (profile: ProfileCoordinator) in profile.popToRoot() }
+            selectFirstTab(.profile)?.popToRoot()
         case .testbed:
-            selectFirstTab(.testbed) { (testbed: TestbedCoordinator) in testbed.popToRoot() }
+            selectFirstTab(.testbed)?.popToRoot()
         }
     }
 }
@@ -55,10 +54,9 @@ extension AuthenticatedCoordinator: AuthenticatedShell {
     /// Every step is one typed hop; no child coordinator is stored
     /// anywhere to make this reachable.
     func openTodo(id: UUID) {
-        selectFirstTab(.todos) { (todos: TodosCoordinator) in
-            todos.popToRoot()
-            todos.open(id: id)
-        }
+        guard let todos = selectFirstTab(.todos) else { return }
+        todos.popToRoot()
+        todos.open(id: id)
     }
 
     /// The deep-link entry point: resolve the name against the store the

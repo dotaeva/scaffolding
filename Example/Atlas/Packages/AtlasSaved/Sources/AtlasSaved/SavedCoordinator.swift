@@ -17,9 +17,9 @@ public final class SavedCoordinator: FlowCoordinatable {
     public init(store: AtlasStore, selection: (any AtlasSelectionDelegate)? = nil, session: AtlasSessionContext? = nil) {
         self.store = store; self.selection = selection; self.session = session
     }
-    func saved() -> some View { SavedScreen() }
-    func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
-    func journey(id: UUID) -> any Coordinatable { JourneyCoordinator(journeyID: id, store: store, session: session) }
+    @Route func saved() -> some View { SavedScreen() }
+    @Route func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
+    @Route func journey(id: UUID) -> any Coordinatable { JourneyCoordinator(journeyID: id, store: store, session: session) }
 }
 
 extension SavedCoordinator {

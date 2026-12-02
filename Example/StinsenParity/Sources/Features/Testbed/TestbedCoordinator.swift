@@ -20,8 +20,8 @@ final class TestbedCoordinator: @MainActor FlowCoordinatable {
     /// screen's "Number in coordinator stack".
     let generation: Int
 
-    /// How many pushed destinations have reported their dismissal, proving
-    /// `onDismiss` fires exactly once however the screen left.
+    /// How many awaited pushes have resumed: once each, however the screen
+    /// left.
     var dismissals = 0
 
     init(toasts: ToastCenter, generation: Int = 1) {
@@ -31,20 +31,20 @@ final class TestbedCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func testbed() -> some View { makeTestbed() }
+    @Route func testbed() -> some View { makeTestbed() }
 
-    func screen(label: String) -> some View { makeScreen(label: label) }
+    @Route func screen(label: String) -> some View { makeScreen(label: label) }
 
-    func sheet(label: String, expanded: Bool) -> some View { makeSheet(label: label, expanded: expanded) }
+    @Route func sheet(label: String, expanded: Bool) -> some View { makeSheet(label: label, expanded: expanded) }
 
-    func lockedSheet() -> some View { makeLockedSheet() }
+    @Route func lockedSheet() -> some View { makeLockedSheet() }
 
     /// A child *coordinator* on this same stack: it owns its own routes
     /// and `dismissCoordinator()` removes the whole thing, not one screen.
-    func childTestbed() -> any Coordinatable { makeChildTestbed() }
+    @Route func childTestbed() -> any Coordinatable { makeChildTestbed() }
 
     /// A sub-flow that exists to return a number.
-    func picker() -> any Coordinatable { makePicker() }
+    @Route func picker() -> any Coordinatable { makePicker() }
 }
 
 // MARK: - Presented content

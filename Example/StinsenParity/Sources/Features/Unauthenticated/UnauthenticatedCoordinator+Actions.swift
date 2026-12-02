@@ -2,7 +2,7 @@ import SwiftUI
 import Scaffolding
 
 // MARK: - Actions
-// Void return types are never macro-tracked — no attribute needed.
+// Actions carry no @Route, so they are never routes.
 
 extension UnauthenticatedCoordinator {
     func signIn(username: String, password: String) {

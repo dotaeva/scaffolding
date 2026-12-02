@@ -5,7 +5,7 @@ import Scaffolding
 /// `codable:`, so whole-tree restoration records it without its state.
 @MainActor
 @Observable
-@Scaffoldable(injectsCoordinator: false)
+@Scaffoldable
 final class PlaygroundPickerCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<PlaygroundPickerCoordinator>(root: .picker)
 
@@ -13,9 +13,9 @@ final class PlaygroundPickerCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // PlaygroundPickerCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func picker() -> some View { makePicker() }
+    @Route func picker() -> some View { makePicker() }
 }
 
 // MARK: - Result

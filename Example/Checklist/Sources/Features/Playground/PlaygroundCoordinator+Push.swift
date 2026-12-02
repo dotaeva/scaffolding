@@ -7,11 +7,9 @@ extension PlaygroundCoordinator {
     /// `.always`: the stack grows, so the pop family has work to do.
     func push() { route(to: .playground) }
 
-    /// A different case each time, with `onDismiss` counting removals.
+    /// A different case each time.
     func pushLeaf() {
-        route(to: .leaf(label: "Leaf \(count(of: .leaf) + 1)")) { [weak self] in
-            self?.dismissals += 1
-        }
+        route(to: .leaf(label: "Leaf \(count(of: .leaf) + 1)"))
     }
 
     /// `.distinct` skips when the same *case* is already on top — tap it
@@ -24,8 +22,14 @@ extension PlaygroundCoordinator {
     /// dismiss itself off this stack.
     func pushChild() { route(to: .child, policy: .distinct) }
 
-    /// Swaps the top screen, so "back" skips the one replaced.
-    func replaceTop() { replaceLast(with: .leaf(label: "Replaced")) }
+    /// Swaps the top screen, so "back" skips the one replaced. Two separate
+    /// mutations, not an atomic replacement; skipped while a modal is queued,
+    /// because `pop()` would remove that instead.
+    func replaceTop() {
+        guard !isPresentingModal else { return }
+        if depth > 0 { pop() }
+        route(to: .leaf(label: "Replaced"))
+    }
 
     /// Swaps the flow's root and clears everything above it.
     func swapRoot() { setRoot(.leaf(label: "New root")) }

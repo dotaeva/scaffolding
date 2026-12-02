@@ -21,7 +21,7 @@ extension AppCoordinator {
     /// simply restore at their initial position.
     func restoreNavigationState() {
         guard let data = UserDefaults.standard.data(forKey: Self.stateKey) else { return }
-        try? restoreNavigationState(from: data)
+        try? restoreNavigationState(from: data, mode: .replace)
     }
 
     func forgetNavigationState() {

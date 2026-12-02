@@ -19,11 +19,11 @@ public final class JourneyCoordinator: FlowCoordinatable {
     public init(journeyID: UUID, store: AtlasStore, selection: (any AtlasSelectionDelegate)? = nil, session: AtlasSessionContext? = nil) {
         self.journeyID = journeyID; self.store = store; self.selection = selection; self.session = session
     }
-    func summary() -> some View { JourneyScreen() }
-    func planner() -> any Coordinatable {
+    @Route func summary() -> some View { JourneyScreen() }
+    @Route func planner() -> any Coordinatable {
         PlannerCoordinator(place: PlaceCatalog.place(plan?.placeID ?? "") ?? PlaceCatalog.all[0], plan: plan)
     }
-    func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
+    @Route func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
 }
 
 extension JourneyCoordinator {

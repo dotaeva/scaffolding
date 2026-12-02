@@ -5,9 +5,7 @@ import Scaffolding
 // Where each route's screen is actually assembled: views get their
 // ViewModels here, child coordinators get their dependencies. The
 // route table stays in the class body because @Scaffoldable scans
-// only the class declaration — a route in an extension is silently
-// untracked — while these `make…` helpers are invisible to it, so
-// they need no @ScaffoldingIgnored.
+// only the class declaration — a route in an extension generates no case — while these `make…` helpers carry no @Route, so they are never routes.
 
 extension TodoDetailCoordinator {
     func makeDetail(todo: Todo) -> some View {
@@ -19,8 +17,7 @@ extension TodoDetailCoordinator {
         NotesEditorView(viewModel: TodoDetailViewModel(todo: todo, store: store))
     }
 
-    /// Modal sub-flow returning the chosen tags. Its coordinator opts out
-    /// of environment injection, so it is handed to its screen by init.
+    /// Modal sub-flow returning the chosen tags.
     func makeTagPicker(selected: [String]) -> any Coordinatable {
         TagPickerCoordinator(selected: selected, tags: store.tags)
     }

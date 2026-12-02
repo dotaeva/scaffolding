@@ -26,10 +26,10 @@ final class NewTodoCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // NewTodoCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func compose() -> some View { makeCompose() }
-    func listPicker() -> some View { makeListPicker() }
+    @Route func compose() -> some View { makeCompose() }
+    @Route func listPicker() -> some View { makeListPicker() }
 }
 
 // MARK: - Chrome
@@ -46,11 +46,11 @@ extension NewTodoCoordinator {
 // MARK: - Steps
 
 extension NewTodoCoordinator {
-    /// `routeAndWait` pushes the picker and suspends until it pops —
+    /// The awaited push suspends until the picker pops —
     /// however it pops: its own row tap, the back button, or a swipe.
     func chooseList() {
         Task {
-            await routeAndWait(to: .listPicker, policy: .distinct)
+            _ = await route(to: .listPicker, policy: .distinct, awaiting: Void.self)
             draft.didReturnFromPicker()
         }
     }

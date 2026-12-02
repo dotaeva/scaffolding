@@ -19,11 +19,11 @@ final class TodosCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func todos() -> some View { makeTodos() }
+    @Route func todos() -> some View { makeTodos() }
 
-    func todo(id: UUID) -> some View { makeTodo(id: id) }
+    @Route func todo(id: UUID) -> some View { makeTodo(id: id) }
 
     /// A child coordinator rather than a view-only sheet, because it
     /// returns a value.
-    func createTodo() -> any Coordinatable { makeCreateTodo() }
+    @Route func createTodo() -> any Coordinatable { makeCreateTodo() }
 }

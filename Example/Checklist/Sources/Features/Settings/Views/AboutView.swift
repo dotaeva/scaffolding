@@ -17,9 +17,9 @@ struct AboutView: View {
                 row("calendar", "TodayCoordinator", "pushes, policies, cover, awaited sub-flow")
                 row("list.bullet", "ListsCoordinator", "three levels on one stack")
                 row("checklist", "TodoDetailCoordinator", "pushed on iPhone, a column on iPad — same code")
-                row("plus.circle", "NewTodoCoordinator", "returns a value; routeAndWait inside a modal")
+                row("plus.circle", "NewTodoCoordinator", "returns a value; an awaited push inside a modal")
                 row("hand.wave", "OnboardingCoordinator", "a paged TabCoordinatable — pages are tabs, bar hidden")
-                row("tag", "TagPickerCoordinator", "injectsCoordinator: false, init-injected instead")
+                row("tag", "TagPickerCoordinator", "a one-screen sub-flow that returns the chosen tags")
                 row("arrow.triangle.branch", "PlaygroundCoordinator", "a console for every navigation call — its own tab")
             }
             Section {

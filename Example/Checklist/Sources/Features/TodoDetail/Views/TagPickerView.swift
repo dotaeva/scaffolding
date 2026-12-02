@@ -1,10 +1,8 @@
 import SwiftUI
 import Scaffolding
 
-/// Receives its coordinator through `init` — the flow opted out of
-/// environment injection with `@Scaffoldable(injectsCoordinator: false)`.
 struct TagPickerView: View {
-    let coordinator: TagPickerCoordinator
+    @Environment(TagPickerCoordinator.self) private var coordinator
 
     var body: some View {
         List {

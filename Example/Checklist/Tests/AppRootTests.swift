@@ -36,7 +36,7 @@ struct AppRootTests {
         let app = AppCoordinator(layout: .tabs).activated()
         app.finishOnboarding()
         let settings = app.descendant(ofType: MainTabCoordinator.self)?
-            .selectFirstTab(.settings, expecting: SettingsCoordinator.self)
+            .selectFirstTab(.settings)
 
         settings?.restartOnboarding()
 

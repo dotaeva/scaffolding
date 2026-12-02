@@ -17,8 +17,8 @@ public final class ExploreCoordinator: FlowCoordinatable {
         self.store = store; self.selection = selection; self.session = session
     }
 
-    func discover() -> some View { DiscoverScreen() }
-    func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
+    @Route func discover() -> some View { DiscoverScreen() }
+    @Route func place(id: String) -> PlaceCoordinator { PlaceCoordinator(placeID: id, store: store, session: session) }
 
     public func choose(_ id: String) {
         guard PlaceCatalog.place(id) != nil else { return }

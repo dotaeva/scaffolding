@@ -25,11 +25,8 @@ struct TodayFlowTests {
     func childCoordinatorPush() {
         let flow = makeFlow()
 
-        // expecting: hands the pushed child over as the route lands.
-        let detail = flow.route(
-            to: .todo(todo: SampleData.todos[0]),
-            expecting: TodoDetailCoordinator.self
-        )
+        // A typed route hands the pushed child over as the route lands.
+        let detail = flow.route(to: .todo(todo: SampleData.todos[0]))
 
         #expect(flow.hierarchyContains(TodayCoordinator.self, .todo, as: .push))
         #expect(detail?.topDestination == .detail)
@@ -64,15 +61,20 @@ struct TodayFlowTests {
         #expect(flow.topDestination == .today)
     }
 
-    @Test("a pushed destination's onDismiss fires exactly once")
-    func onDismissOnce() {
+    @Test("an awaited push resumes exactly once")
+    func awaitedPushResumesOnce() async {
         let flow = makeFlow()
         var dismissals = 0
-        flow.route(to: .todo(todo: SampleData.todos[0])) { dismissals += 1 }
+        let waiting = Task {
+            _ = await flow.route(to: .todo(todo: SampleData.todos[0]), awaiting: Void.self)
+            dismissals += 1
+        }
+        await waitUntil { flow.depth == 1 }
 
-        flow.popToRoot()   // not pop() — the callback must still fire
-        flow.popToRoot()   // already at the root: no second call
+        flow.popToRoot()   // not pop() — the caller must still resume
+        flow.popToRoot()   // already at the root: nothing more to resolve
 
+        await waiting.value
         #expect(dismissals == 1)
     }
 

@@ -24,18 +24,20 @@ struct PlaygroundFlowTests {
         #expect(flow.count(of: .leaf) == 1)
     }
 
-    @Test("onDismiss counts the pushed leaves that leave")
-    func onDismissCounts() {
+    @Test("an awaited leaf that leaves is counted once")
+    func awaitedDismissalIsCounted() async {
         let flow = makeFlow()
-        flow.pushLeaf()
-        flow.pushLeaf()
+        flow.awaitPushedLeaf()
+        await waitUntil { flow.depth == 1 }
 
         flow.popToRoot()
+        flow.popToRoot()   // already at the root: nothing more to resolve
 
-        #expect(flow.dismissals == 2)
+        await waitUntil { flow.dismissals == 1 }
+        #expect(flow.depth == 0)
     }
 
-    @Test("replaceLast swaps the top; setRoot clears the stack")
+    @Test("pop + route swaps the top; setRoot clears the stack")
     func replaceAndSetRoot() {
         let flow = makeFlow()
         flow.push()
@@ -91,7 +93,7 @@ struct PlaygroundFlowTests {
     func childCoordinator() {
         let flow = makeFlow()
 
-        let child = flow.route(to: .child, expecting: PlaygroundChildCoordinator.self)?.activated()
+        let child = flow.route(to: .child)?.activated()
         #expect(child != nil)
         #expect(child?.ancestor(ofType: PlaygroundCoordinator.self) === flow)
 

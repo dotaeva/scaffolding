@@ -19,9 +19,9 @@ public final class TabShellCoordinator: TabCoordinatable {
         setTabAccessibilityIdentifier("tab.lab", for: .lab)
         updateBadge()
     }
-    func discover() -> (any Coordinatable, some View) { (ExploreCoordinator(store: store, session: context), Label("Discover", systemImage: "globe.europe.africa")) }
-    func saved() -> (any Coordinatable, some View) { (SavedCoordinator(store: store, session: context), Label("Saved", systemImage: "bookmark")) }
-    func lab() -> (any Coordinatable, some View) { (LabCoordinator(session: session, context: context), Label("Lab", systemImage: "square.stack.3d.up")) }
+    @Route func discover() -> (ExploreCoordinator, some View) { (ExploreCoordinator(store: store, session: context), Label("Discover", systemImage: "globe.europe.africa")) }
+    @Route func saved() -> (SavedCoordinator, some View) { (SavedCoordinator(store: store, session: context), Label("Saved", systemImage: "bookmark")) }
+    @Route func lab() -> (LabCoordinator, some View) { (LabCoordinator(session: session, context: context), Label("Lab", systemImage: "square.stack.3d.up")) }
 
     public func updateBadge() {
         let count = store.savedIDs.count + store.plans.count
@@ -29,15 +29,15 @@ public final class TabShellCoordinator: TabCoordinatable {
     }
 
     public func openJourney(_ id: UUID) {
-        selectFirstTab(.saved) { (saved: SavedCoordinator) in saved.showJourney(id) }
+        selectFirstTab(.saved)?.showJourney(id)
     }
 
     public func shouldSelect(tab: Destinations.Meta, isReselection: Bool) -> Bool {
         guard isReselection else { return true }
         switch tab {
-        case .discover: selectFirstTab(.discover) { (flow: ExploreCoordinator) in flow.popToRoot() }
-        case .saved: selectFirstTab(.saved) { (flow: SavedCoordinator) in flow.popToRoot() }
-        case .lab: selectFirstTab(.lab) { (flow: LabCoordinator) in flow.popToRoot() }
+        case .discover: selectFirstTab(.discover)?.popToRoot()
+        case .saved: selectFirstTab(.saved)?.popToRoot()
+        case .lab: selectFirstTab(.lab)?.popToRoot()
         }
         return true
     }

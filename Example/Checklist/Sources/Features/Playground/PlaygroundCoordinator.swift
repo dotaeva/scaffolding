@@ -19,17 +19,17 @@ final class PlaygroundCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // PlaygroundCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func playground() -> some View { makePlayground() }
+    @Route func playground() -> some View { makePlayground() }
 
-    func leaf(label: String) -> some View { makeLeaf(label: label) }
+    @Route func leaf(label: String) -> some View { makeLeaf(label: label) }
 
-    func child() -> any Coordinatable { makeChild() }
+    @Route func child() -> PlaygroundChildCoordinator { makeChild() }
 
-    func sheet() -> some View { makeSheet() }
-    func lockedSheet() -> some View { makeLockedSheet() }
-    func cover() -> some View { makeCover() }
+    @Route func sheet() -> some View { makeSheet() }
+    @Route func lockedSheet() -> some View { makeLockedSheet() }
+    @Route func cover() -> some View { makeCover() }
 
-    func picker() -> any Coordinatable { makePicker() }
+    @Route func picker() -> any Coordinatable { makePicker() }
 }

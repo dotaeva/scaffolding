@@ -14,7 +14,7 @@ final class CreateTodoCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func create() -> some View { makeCreate() }
+    @Route func create() -> some View { makeCreate() }
 }
 
 // MARK: - Factory

@@ -3,7 +3,7 @@ import Scaffolding
 import ScaffoldingTesting
 @testable import Checklist
 
-/// The value-returning modal sub-flow, including `routeAndWait` inside it.
+/// The value-returning modal sub-flow, including an awaited push inside it.
 @MainActor
 @Suite("New task flow")
 struct NewTodoFlowTests {
@@ -19,8 +19,8 @@ struct NewTodoFlowTests {
         #expect(!flow.draft.canSave)   // no title yet
     }
 
-    @Test("chooseList suspends in routeAndWait until the picker pops")
-    func routeAndWaitResumes() async {
+    @Test("chooseList suspends until the picker pops")
+    func awaitedRouteResumes() async {
         let flow = makeFlow()
 
         flow.chooseList()

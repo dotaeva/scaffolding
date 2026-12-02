@@ -2,7 +2,7 @@ import SwiftUI
 import Scaffolding
 
 // MARK: - Session
-// Void return types are never macro-tracked — no attribute needed.
+// Actions carry no @Route, so they are never routes.
 
 extension MainCoordinator {
     /// Called by the login and registration flows once they have a user.
@@ -30,7 +30,7 @@ extension MainCoordinator {
     ///
     /// Deep linking lives on the coordinator, never in a view: one entry
     /// point resolves the URL and hands it to the shell, which walks its
-    /// own tree — typed trailing closures through the tabs on iPhone, two
+    /// own tree — typed route hops through the tabs on iPhone, two
     /// column swaps on iPad and Mac. This function knows neither.
     func handle(_ url: URL) {
         guard let link = DeepLink(url: url) else {
@@ -61,9 +61,6 @@ extension MainCoordinator {
 // MARK: - Chrome
 
 extension MainCoordinator {
-    /// In an extension the macro never sees this — no @ScaffoldingIgnored
-    /// needed, unlike a `some View` helper in the class body.
-    ///
     /// Deliberately *not* setting `.tint`: the app follows whatever accent
     /// the user chose in System Settings, which is what every Apple app
     /// does and what a bespoke brand colour throws away.

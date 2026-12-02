@@ -6,13 +6,13 @@ struct TestbedPushSection: View {
 
     var body: some View {
         Section {
-            CallRow("route(to: .screen) + onDismiss",
+            CallRow("route(to: .screen)",
                     symbol: "arrow.right") { coordinator.pushScreen() }
             CallRow("route(to: .screen, policy: .distinct)",
                     symbol: "arrow.right.to.line") { coordinator.pushDistinct() }
             CallRow("route(to: .childTestbed) — a child coordinator",
                     symbol: "square.stack.3d.up") { coordinator.pushChild() }
-            CallRow("replaceLast(with: .screen)",
+            CallRow("pop() + route(to: .screen)",
                     symbol: "arrow.2.squarepath") { coordinator.replaceTop() }
             CallRow("setRoot(.screen)",
                     symbol: "arrow.triangle.2.circlepath") { coordinator.swapRoot() }

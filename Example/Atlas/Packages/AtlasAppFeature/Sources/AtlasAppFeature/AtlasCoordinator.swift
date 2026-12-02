@@ -22,8 +22,8 @@ public final class AtlasCoordinator: RootCoordinatable, AtlasSessionActions {
         self.session.actions = self
     }
 
-    func welcome() -> any Coordinatable { WelcomeCoordinator(session: self) }
-    func workspace(layout: AtlasLayout) -> any Coordinatable {
+    @Route func welcome() -> any Coordinatable { WelcomeCoordinator(session: self) }
+    @Route func workspace(layout: AtlasLayout) -> any Coordinatable {
         switch layout {
         case .tabs: TabShellCoordinator(store: store, session: self, context: session)
         case .split: SplitShellCoordinator(store: store, session: self, context: session)

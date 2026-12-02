@@ -6,7 +6,7 @@ struct TestbedAwaitSection: View {
 
     var body: some View {
         Section {
-            CallRow("await routeAndWait(to: .screen)",
+            CallRow("await route(to: .screen, awaiting: Void.self)",
                     symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90") { coordinator.awaitPush() }
             CallRow("await present(.sheet, awaiting: Void.self)",
                     symbol: "hourglass") { coordinator.awaitSheet() }

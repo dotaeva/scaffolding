@@ -61,11 +61,11 @@ struct PlaygroundModalTests {
         await waitUntil { flow.lastResult == "picker cancelled" }
     }
 
-    @Test("routeAndWait resumes when the pushed leaf pops")
-    func routeAndWait() async {
+    @Test("an awaited push resumes when the pushed leaf pops")
+    func awaitedPush() async {
         let flow = makeFlow()
 
-        flow.routeAndWaitLeaf()
+        flow.awaitPushedLeaf()
         await waitUntil { flow.topDestination == .leaf }
 
         flow.pop()
@@ -74,10 +74,10 @@ struct PlaygroundModalTests {
     }
 
     @Test("awaiting Void resumes when the sheet closes")
-    func presentAndWait() async {
+    func awaitedSheet() async {
         let flow = makeFlow()
 
-        flow.presentAndWaitSheet()
+        flow.awaitSheet()
         await waitUntil { flow.isPresentingModal }
 
         flow.dismissModal()

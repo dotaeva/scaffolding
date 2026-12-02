@@ -29,13 +29,13 @@ final class UnauthenticatedCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // UnauthenticatedCoordinator+Factory.swift. These declarations have to
     // stay in the class body — @Scaffoldable scans only the class
-    // declaration, so a route moved to an extension is silently untracked.
+    // declaration, so a route moved to an extension generates no case.
 
-    func login() -> some View { makeLogin() }
+    @Route func login() -> some View { makeLogin() }
 
-    func forgotPassword() -> some View { makeForgotPassword() }
+    @Route func forgotPassword() -> some View { makeForgotPassword() }
 
     /// A child *coordinator*, so registration owns its own two-step stack
     /// and hands a `User` back when it finishes.
-    func registration() -> any Coordinatable { makeRegistration() }
+    @Route func registration() -> any Coordinatable { makeRegistration() }
 }

@@ -43,22 +43,24 @@ extension PlaygroundCoordinator {
         }
     }
 
-    /// `routeAndWait` pushes and suspends until that screen leaves the
+    /// `awaiting: Void.self` on a push suspends until that screen leaves the
     /// stack, however it leaves.
-    func routeAndWaitLeaf() {
+    func awaitPushedLeaf() {
         Task {
             lastResult = "waiting for the pushed leaf…"
-            await routeAndWait(to: .leaf(label: "Awaited"))
+            _ = await route(to: .leaf(label: "Awaited"), awaiting: Void.self)
             lastResult = "awaited leaf popped"
+            dismissals += 1
         }
     }
 
     /// `awaiting: Void.self`: wait for a modal, with no value to carry.
-    func presentAndWaitSheet() {
+    func awaitSheet() {
         Task {
             lastResult = "waiting for the sheet…"
             _ = await present(.sheet, awaiting: Void.self)
             lastResult = "sheet dismissed"
+            dismissals += 1
         }
     }
 

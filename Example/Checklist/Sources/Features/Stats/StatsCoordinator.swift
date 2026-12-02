@@ -19,11 +19,11 @@ final class StatsCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // StatsCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func stats() -> some View { makeStats() }
+    @Route func stats() -> some View { makeStats() }
 
-    func listBreakdown(list: TodoList) -> some View { makeListBreakdown(list: list) }
+    @Route func listBreakdown(list: TodoList) -> some View { makeListBreakdown(list: list) }
 }
 
 // MARK: - Navigation

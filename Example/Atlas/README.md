@@ -40,7 +40,7 @@ open Example/Atlas/Atlas.xcodeproj
 2. **Open the Dolomites.** Discover enters the Places module. Bookmark it with the toolbar button.
 3. **Plan a few days here.** Planner opens as a sheet, pushes a review screen, and returns a `TripPlan` to Places. The completion message opens the exact saved journey. Canceling produces no result.
 4. **Open Saved.** Switch between Places and Journeys. Reopen a journey, edit its duration or pace, or remove it with Undo. Re-tap a selected native tab to return its independent flow to the root.
-5. **Open the Lab.** Push a chapter, inspect the legacy replacement demo, try a distinct route, await a choice, or present Planner full screen. Inspect the live coordinator tree in its own form section.
+5. **Open the Lab.** Push a chapter, try the pop-and-route replacement, try a distinct route, await a choice, or present Planner full screen. Inspect the live coordinator tree in its own form section.
 6. **Open a deep link.** The sample link switches to Lofoten’s field notes through typed coordinator handles. It also works from the welcome screen.
 7. **Save a checkpoint in the Lab.** Explore elsewhere, change bookmarks, or switch layouts, then restore the checkpoint. It restores selected tabs or columns and inactive flow histories while preserving your latest saved content. The last explicit checkpoint is also restored when SwiftUI restores that window’s scene storage.
 
@@ -53,6 +53,9 @@ graph TD
     App[Atlas app · WindowGroup] --> Composition[AtlasAppFeature · root and links]
     Composition --> Welcome[AtlasWelcome]
     Composition --> Shell[AtlasShell · tabs and split]
+    Composition --> Explore
+    Composition --> Saved
+    Composition --> Places
     Shell --> Explore[AtlasExplore]
     Shell --> Saved[AtlasSaved]
     Shell --> Lab[AtlasLab]
@@ -101,8 +104,8 @@ Planner receives a `Place` and an optional existing `TripPlan`, then returns a `
 
 - [Planner package manifest](Packages/AtlasPlanner/Package.swift): explicit dependencies for an independently consumable feature.
 - [Composition root](Packages/AtlasAppFeature/Sources/AtlasAppFeature/AtlasCoordinator.swift): Welcome and the two shell variants.
-- [Deep links](Packages/AtlasAppFeature/Sources/AtlasAppFeature/AtlasCoordinator+Links.swift): typed root → tab → flow → child navigation.
-- [Reusable Places coordinator](Packages/AtlasPlaces/Sources/AtlasPlaces/PlaceCoordinator.swift): a feature shared by two flows and a split column.
+- [Deep links](Packages/AtlasAppFeature/Sources/AtlasAppFeature/AtlasCoordinator+Links.swift): typed tab → flow → child navigation; the shell is resolved from the hierarchy because one root route builds either layout.
+- [Reusable Places coordinator](Packages/AtlasPlaces/Sources/AtlasPlaces/PlaceCoordinator.swift): a feature shared by several flows and a split column.
 - [Planner](Packages/AtlasPlanner/Sources/AtlasPlanner/PlannerCoordinator.swift): dismissing a multi-step flow with a typed result.
 - [Split shell](Packages/AtlasShell/Sources/AtlasShell/SplitShellCoordinator.swift): domain-aware re-selection and dynamic column content.
 - [Checkpoint handling](Packages/AtlasAppFeature/Sources/AtlasAppFeature/AtlasCoordinator+Checkpoint.swift): versioned navigation snapshots, exact replacement, and recovery without content rollback.

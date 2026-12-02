@@ -25,18 +25,18 @@ final class AuthenticatedCoordinator: @MainActor TabCoordinatable {
     }
 
     // MARK: Routes
-    // (any Coordinatable, some View) ⇒ a coordinator tab plus its label.
+    // (Child, some View) ⇒ a coordinator tab plus its label. Naming the
+    // concrete child makes `selectFirstTab(.todos)` return it.
 
-    func home() -> (any Coordinatable, some View) { makeHome() }
+    @Route func home() -> (HomeCoordinator, some View) { makeHome() }
 
-    func todos() -> (any Coordinatable, some View) { makeTodos() }
+    @Route func todos() -> (TodosCoordinator, some View) { makeTodos() }
 
-    func profile() -> (any Coordinatable, some View) { makeProfile() }
+    @Route func profile() -> (ProfileCoordinator, some View) { makeProfile() }
 
-    func testbed() -> (any Coordinatable, some View) { makeTestbed() }
+    @Route func testbed() -> (TestbedCoordinator, some View) { makeTestbed() }
 
-    /// Intercepts **UI-driven** tab changes. Returns `Bool`, so the macro
-    /// never tracks it — no `@ScaffoldingIgnored` needed.
+    /// Intercepts **UI-driven** tab changes.
     ///
     /// Re-tapping the selected tab pops that flow to its root, which is
     /// what the Stinsen demo wires up with `onTapped`.

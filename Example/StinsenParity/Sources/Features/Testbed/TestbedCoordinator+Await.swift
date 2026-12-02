@@ -8,11 +8,13 @@ import Scaffolding
 
 extension TestbedCoordinator {
     /// Pushes and suspends until that screen leaves the stack, however it
-    /// leaves — a pop, a back swipe, a root swap.
+    /// leaves — a pop, a back swipe, a root swap. It resumes exactly once,
+    /// which the readout counts.
     func awaitPush() {
         Task {
-            await routeAndWait(to: .screen(label: "Awaited push"))
-            toasts.show("routeAndWait resumed — the screen was popped",
+            _ = await route(to: .screen(label: "Awaited push"), awaiting: Void.self)
+            dismissals += 1
+            toasts.show("The awaited push resumed — the screen was popped",
                         symbol: "arrow.uturn.backward.circle.fill")
         }
     }

@@ -7,10 +7,10 @@ struct PlaygroundPushSection: View {
     var body: some View {
         Section {
             Button("route(to: .playground)") { coordinator.push() }
-            Button("route(to: .leaf) + onDismiss") { coordinator.pushLeaf() }
+            Button("route(to: .leaf)") { coordinator.pushLeaf() }
             Button("route(to: .leaf, policy: .distinct)") { coordinator.pushLeafDistinct() }
             Button("route(to: .child) — a child coordinator") { coordinator.pushChild() }
-            Button("replaceLast(with: .leaf)") { coordinator.replaceTop() }
+            Button("pop() + route(to: .leaf)") { coordinator.replaceTop() }
             Button("setRoot(.leaf)") { coordinator.swapRoot() }
         } header: {
             Text("Push & replace")

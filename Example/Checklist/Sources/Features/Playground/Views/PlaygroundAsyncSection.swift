@@ -6,8 +6,8 @@ struct PlaygroundAsyncSection: View {
 
     var body: some View {
         Section {
-            Button("await routeAndWait(to: .leaf)") { coordinator.routeAndWaitLeaf() }
-            Button("await present(.sheet, awaiting: Void.self)") { coordinator.presentAndWaitSheet() }
+            Button("await route(to: .leaf, awaiting: Void.self)") { coordinator.awaitPushedLeaf() }
+            Button("await present(.sheet, awaiting: Void.self)") { coordinator.awaitSheet() }
             Button("await present(.picker, awaiting: Int.self)") { coordinator.awaitPicker() }
             // Repeated from the State grid on purpose: this list is taller
             // than the screen, so by the time these buttons are reachable

@@ -19,9 +19,9 @@ public final class PlaceCoordinator: FlowCoordinatable {
         self.stack = FlowStack(root: .overview)
     }
 
-    func overview() -> some View { PlaceScreen() }
-    func highlights() -> some View { HighlightsScreen() }
-    func planner() -> any Coordinatable {
+    @Route func overview() -> some View { PlaceScreen() }
+    @Route func highlights() -> some View { HighlightsScreen() }
+    @Route func planner() -> any Coordinatable {
         PlannerCoordinator(place: PlaceCatalog.place(placeID) ?? PlaceCatalog.all[0])
     }
 

@@ -20,23 +20,23 @@ final class SettingsCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // SettingsCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func settings() -> some View { makeSettings() }
+    @Route func settings() -> some View { makeSettings() }
 
-    func tags() -> some View { makeTags() }
+    @Route func tags() -> some View { makeTags() }
 
-    func about() -> some View { makeAbout() }
+    @Route func about() -> some View { makeAbout() }
 
-    func tree() -> some View { makeTree() }
+    @Route func tree() -> some View { makeTree() }
 
-    func syncing() -> some View { makeSyncing() }
+    @Route func syncing() -> some View { makeSyncing() }
 }
 
 // MARK: - Chrome
 
 extension SettingsCoordinator {
-    /// Declared in an extension, so the macro never sees it. Sizes the flow
+    /// Sizes the flow
     /// when it is presented as a sheet — including whatever it pushes.
     func customize(_ view: AnyView) -> some View {
         view.sheetSizing()

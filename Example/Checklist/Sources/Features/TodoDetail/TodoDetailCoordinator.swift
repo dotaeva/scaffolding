@@ -22,13 +22,13 @@ final class TodoDetailCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // TodoDetailCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func detail(todo: Todo) -> some View { makeDetail(todo: todo) }
+    @Route func detail(todo: Todo) -> some View { makeDetail(todo: todo) }
 
-    func notes(todo: Todo) -> some View { makeNotes(todo: todo) }
+    @Route func notes(todo: Todo) -> some View { makeNotes(todo: todo) }
 
-    func tagPicker(selected: [String]) -> any Coordinatable { makeTagPicker(selected: selected) }
+    @Route func tagPicker(selected: [String]) -> any Coordinatable { makeTagPicker(selected: selected) }
 }
 
 // MARK: - Navigation

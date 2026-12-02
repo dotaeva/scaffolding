@@ -53,15 +53,20 @@ struct SettingsFlowTests {
         #expect(flow.depth == 1)          // the pushed About stays
     }
 
-    @Test("onDismiss fires when a presented modal is closed")
-    func modalOnDismiss() {
+    @Test("an awaited modal resumes when it is closed")
+    func awaitedModalResumes() async {
         let flow = makeFlow()
         var dismissals = 0
-        flow.present(.tree, as: .sheet, onDismiss: { dismissals += 1 })
+        let waiting = Task {
+            _ = await flow.present(.tree, as: .sheet, awaiting: Void.self)
+            dismissals += 1
+        }
+        await waitUntil { flow.isPresentingModal }
 
         flow.dismissModal()
         flow.dismissModal()               // nothing up — safe no-op
 
+        await waiting.value
         #expect(dismissals == 1)
     }
 

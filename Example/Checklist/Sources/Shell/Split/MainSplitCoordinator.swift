@@ -37,21 +37,21 @@ final class MainSplitCoordinator: @MainActor SplitCoordinatable {
     // The route table: one line per destination, with the bodies in
     // MainSplitCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
     // Column assignment lives in the SplitColumns initializer and in the
-    // setContent/setDetail calls — routes keep plain auto-tracked returns.
+    // setContent/setDetail calls — routes keep plain return types.
 
-    func sidebar() -> some View { makeSidebar() }
+    @Route func sidebar() -> some View { makeSidebar() }
 
-    func tasks(source: TaskSource) -> some View { makeTasks(source: source) }
+    @Route func tasks(source: TaskSource) -> some View { makeTasks(source: source) }
 
-    func noSelection() -> some View { makeNoSelection() }
+    @Route func noSelection() -> some View { makeNoSelection() }
 
-    func detail(todo: Todo) -> any Coordinatable { makeDetail(todo: todo) }
+    @Route func detail(todo: Todo) -> any Coordinatable { makeDetail(todo: todo) }
 
-    func playground() -> any Coordinatable { makePlayground() }
+    @Route func playground() -> any Coordinatable { makePlayground() }
 
-    func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
+    @Route func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
 
-    func settings() -> any Coordinatable { makeSettings() }
+    @Route func settings() -> any Coordinatable { makeSettings() }
 }

@@ -35,6 +35,8 @@ struct AuthFlowTests {
         let app = makeApp()
 
         app.signIn(User.preview)
+        // Nothing renders here, so resolve the new branch's tabs explicitly.
+        app.activated()
 
         #expect(app.isRoot(.authenticated))
         #expect(app.hierarchyContains(AuthenticatedCoordinator.self, .home, as: .tab(index: 0, isSelected: true)))
@@ -44,8 +46,9 @@ struct AuthFlowTests {
     func signOutReachesTheRoot(layout: ShellLayout) {
         let app = makeApp(layout: layout)
         app.signIn(User.preview)
-        // A tab shell resolves all four tabs up front; a split view builds
-        // a column's flow only once its section is selected.
+        // Activation resolves all four tabs; a split view builds a
+        // column's flow only once its section is selected.
+        app.activated()
         app.descendant(ofType: AuthenticatedSplitCoordinator.self)?.select(.profile)
 
         // The Profile flow reaches the app root with ancestor(ofType:) —

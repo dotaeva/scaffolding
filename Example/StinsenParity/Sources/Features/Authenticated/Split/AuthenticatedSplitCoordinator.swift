@@ -48,27 +48,27 @@ final class AuthenticatedSplitCoordinator: @MainActor SplitCoordinatable {
 
     // MARK: Routes
     // Column assignment lives in the SplitColumns initializer and in the
-    // setContent/setDetail calls, so routes keep the plain auto-tracked
-    // return types. These declarations have to stay in the class body —
+    // setContent/setDetail calls, so routes keep plain view and
+    // coordinator return types. These declarations have to stay in the class body —
     // @Scaffoldable scans only the class declaration, so a route moved to
-    // an extension is silently untracked.
+    // an extension generates no case.
 
-    func sidebar() -> some View { makeSidebar() }
+    @Route func sidebar() -> some View { makeSidebar() }
 
-    func todos() -> some View { makeTodos() }
+    @Route func todos() -> some View { makeTodos() }
 
-    func todo(id: UUID) -> some View { makeTodo(id: id) }
+    @Route func todo(id: UUID) -> some View { makeTodo(id: id) }
 
-    func noSelection() -> some View { makeNoSelection() }
+    @Route func noSelection() -> some View { makeNoSelection() }
 
     /// The three tab flows, unchanged, in the detail column.
 
-    func home() -> any Coordinatable { makeHome() }
+    @Route func home() -> any Coordinatable { makeHome() }
 
-    func profile() -> any Coordinatable { makeProfile() }
+    @Route func profile() -> any Coordinatable { makeProfile() }
 
-    func testbed() -> any Coordinatable { makeTestbed() }
+    @Route func testbed() -> any Coordinatable { makeTestbed() }
 
     /// Presented rather than columned, because it returns a value.
-    func createTodo() -> any Coordinatable { makeCreateTodo() }
+    @Route func createTodo() -> any Coordinatable { makeCreateTodo() }
 }

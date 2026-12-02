@@ -12,7 +12,7 @@ import Scaffolding
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .onboarding)
 
-    /// Domain state. Stored properties are never macro-tracked.
+    /// Domain state.
     let store: TodoStore
 
     /// Tabs on iPhone, three columns on iPad/Mac.
@@ -23,20 +23,22 @@ final class AppCoordinator: @MainActor RootCoordinatable {
         self.layout = layout
         // Default animation for every root swap; setRoot(_:animation:)
         // overrides it per call.
-        setRootTransitionAnimation(.smooth(duration: 0.3))
+        setTransitionAnimation(.smooth(duration: 0.3))
     }
 
     // MARK: Routes
     // The route table: one line per destination, with the bodies in
     // AppCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func onboarding() -> any Coordinatable { makeOnboarding() }
+    @Route func onboarding() -> any Coordinatable { makeOnboarding() }
 
-    func main() -> any Coordinatable { makeMain() }
+    // Builds either shell, so it can't be a typed route; one
+    // `.main` case also lets a snapshot restore across layouts.
+    @Route func main() -> any Coordinatable { makeMain() }
 
-    func hierarchy() -> some View { makeHierarchy() }
+    @Route func hierarchy() -> some View { makeHierarchy() }
 }
 
 // MARK: - Root swaps
@@ -75,7 +77,7 @@ extension AppCoordinator {
         shell(MainTabCoordinator.self)?.addTodo()
     }
 
-    private func shell<T: Coordinatable>(_ type: T.Type) -> T? {
+    func shell<T: Coordinatable>(_ type: T.Type) -> T? {
         hierarchySnapshot().compactMap { $0.coordinator as? T }.first
     }
 }
@@ -83,8 +85,6 @@ extension AppCoordinator {
 // MARK: - Chrome
 
 extension AppCoordinator {
-    // In an extension the macro never sees this — no @ScaffoldingIgnored
-    // needed, unlike a `some View` helper in the class body.
     func customize(_ view: AnyView) -> some View {
         view.tint(.blue)
     }

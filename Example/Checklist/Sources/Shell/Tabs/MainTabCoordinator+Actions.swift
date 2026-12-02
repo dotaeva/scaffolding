@@ -18,22 +18,19 @@ extension MainTabCoordinator {
 
     /// Deep-link leg: show one of the user's lists in the Lists tab.
     func openList(_ list: TodoList) {
-        selectFirstTab(.lists) { (lists: ListsCoordinator) in
-            lists.showTasks(in: .list(list))
-        }
+        selectFirstTab(.lists)?.showTasks(in: .list(list))
     }
 
     /// Deep-link leg: land straight on a task's detail.
     func openTodo(_ todo: Todo) {
-        selectFirstTab(.today) { (today: TodayCoordinator) in
-            today.popToRoot()
-            today.open(todo)
-        }
+        let today = selectFirstTab(.today)
+        today?.popToRoot()
+        today?.open(todo)
     }
 
     /// ⌘N on macOS (harmless on iPhone): compose in whichever tab is up.
     func addTodo() {
-        selectFirstTab(.today) { (today: TodayCoordinator) in today.addTodo() }
+        selectFirstTab(.today)?.addTodo()
     }
 
     /// Settings toggle → dynamic tab. Duplicates are allowed by the API,

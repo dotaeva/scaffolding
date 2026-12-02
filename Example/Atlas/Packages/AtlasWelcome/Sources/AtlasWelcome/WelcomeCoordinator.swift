@@ -9,8 +9,8 @@ public final class WelcomeCoordinator: FlowCoordinatable {
     private weak var session: (any AtlasSessionActions)?
 
     public init(session: any AtlasSessionActions) { self.session = session }
-    func welcome() -> some View { WelcomeScreen() }
-    func about() -> some View { AboutScreen() }
+    @Route func welcome() -> some View { WelcomeScreen() }
+    @Route func about() -> some View { AboutScreen() }
     public func begin() { session?.startExploring() }
 }
 

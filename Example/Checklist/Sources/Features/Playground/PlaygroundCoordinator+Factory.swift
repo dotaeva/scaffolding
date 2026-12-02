@@ -5,9 +5,7 @@ import Scaffolding
 // Where each route's screen is actually assembled: views get their
 // ViewModels here, child coordinators get their dependencies. The
 // route table stays in the class body because @Scaffoldable scans
-// only the class declaration — a route in an extension is silently
-// untracked — while these `make…` helpers are invisible to it, so
-// they need no @ScaffoldingIgnored.
+// only the class declaration — a route in an extension generates no case — while these `make…` helpers carry no @Route, so they are never routes.
 
 extension PlaygroundCoordinator {
     func makePlayground() -> some View { PlaygroundView() }
@@ -18,7 +16,7 @@ extension PlaygroundCoordinator {
 
     /// A child *coordinator* pushed onto this stack — it can dismiss
     /// itself and read its ancestors.
-    func makeChild() -> any Coordinatable { PlaygroundChildCoordinator() }
+    func makeChild() -> PlaygroundChildCoordinator { PlaygroundChildCoordinator() }
 
     /// View-only modals: no coordinator inside, so the presenter closes them.
     func makeSheet() -> some View {

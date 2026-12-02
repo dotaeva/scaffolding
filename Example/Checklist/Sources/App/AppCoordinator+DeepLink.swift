@@ -23,38 +23,42 @@ extension AppCoordinator {
         }
     }
 
-    /// Typed trailing closures: each hop resolves its child and hands it
-    /// over. `setRoot` re-runs the route function, so the main tree is
-    /// rebuilt — the cold-launch pattern.
+    /// `setRoot` re-runs the route function, so the main tree is rebuilt —
+    /// the cold-launch pattern. `.main` builds either shell, so it is not a
+    /// typed route; the fresh shell is read back from the hierarchy snapshot.
+    private func rebuildMain<Shell: Coordinatable>(as type: Shell.Type) -> Shell? {
+        setRoot(.main)
+        return shell(type)
+    }
+
+    /// Typed routes: each hop returns its child, so the walk is one chain.
     private func openToday() {
         switch layout {
         case .tabs:
-            setRoot(.main) { (tabs: MainTabCoordinator) in
-                tabs.selectFirstTab(.today) { (today: TodayCoordinator) in today.popToRoot() }
-            }
+            rebuildMain(as: MainTabCoordinator.self)?.selectFirstTab(.today)?.popToRoot()
         case .split:
-            setRoot(.main) { (split: MainSplitCoordinator) in split.select(smartList: .today) }
+            rebuildMain(as: MainSplitCoordinator.self)?.select(smartList: .today)
         }
     }
 
     private func open(_ list: TodoList) {
         switch layout {
         case .tabs:
-            setRoot(.main) { (tabs: MainTabCoordinator) in tabs.openList(list) }
+            rebuildMain(as: MainTabCoordinator.self)?.openList(list)
         case .split:
-            setRoot(.main) { (split: MainSplitCoordinator) in split.select(list: list) }
+            rebuildMain(as: MainSplitCoordinator.self)?.select(list: list)
         }
     }
 
-    /// The same walk with the `expecting:` variants — flatter, and easy to
-    /// branch mid-chain.
+    /// The same walk with the child held in a local — easy to branch
+    /// mid-chain.
     private func open(_ todo: Todo) {
         switch layout {
         case .tabs:
-            let tabs = setRoot(.main, expecting: MainTabCoordinator.self)
+            let tabs = rebuildMain(as: MainTabCoordinator.self)
             tabs?.openTodo(todo)
         case .split:
-            let split = setRoot(.main, expecting: MainSplitCoordinator.self)
+            let split = rebuildMain(as: MainSplitCoordinator.self)
             if let list = store.list(id: todo.listID) {
                 split?.select(list: list)
             }

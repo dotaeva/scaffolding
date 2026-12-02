@@ -15,11 +15,11 @@ public final class LabCoordinator: FlowCoordinatable {
     public weak var session: (any AtlasSessionActions)?
 
     public init(session: (any AtlasSessionActions)?, context: AtlasSessionContext? = nil) { self.session = session; self.context = context }
-    func dashboard() -> some View { LabScreen() }
-    func step(number: Int) -> some View { LabStepScreen(number: number) }
-    func choice() -> any Coordinatable { ChoiceCoordinator() }
+    @Route func dashboard() -> some View { LabScreen() }
+    @Route func step(number: Int) -> some View { LabStepScreen(number: number) }
+    @Route func choice() -> any Coordinatable { ChoiceCoordinator() }
 
-    func planner() -> any Coordinatable { PlannerCoordinator(place: PlaceCatalog.all[0]) }
+    @Route func planner() -> any Coordinatable { PlannerCoordinator(place: PlaceCatalog.all[0]) }
 
     public func pushStep(_ number: Int) {
         let alreadyPresent = isInStack(.step)
@@ -27,7 +27,9 @@ public final class LabCoordinator: FlowCoordinatable {
         navigationOutcome = alreadyPresent ? "Already on a chapter. The distinct policy kept the stack unchanged." : "Pushed chapter \(number)."
     }
     public func replaceStep(_ number: Int) {
-        replaceLast(with: .step(number: number))
+        guard !isPresentingModal else { return }
+        if depth > 0 { pop() }
+        route(to: .step(number: number))
         navigationOutcome = "Replaced the chapter. Stack depth stayed the same."
     }
     public func planFullScreen() {
@@ -57,7 +59,7 @@ public final class LabCoordinator: FlowCoordinatable {
 @MainActor @Observable @Scaffoldable
 final class ChoiceCoordinator: FlowCoordinatable {
     var stack = FlowStack<ChoiceCoordinator>(root: .choice)
-    func choice() -> some View { ChoiceScreen() }
+    @Route func choice() -> some View { ChoiceScreen() }
 }
 
 private struct ChoiceScreen: View {

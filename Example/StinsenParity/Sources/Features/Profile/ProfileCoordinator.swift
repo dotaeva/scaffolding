@@ -17,7 +17,7 @@ final class ProfileCoordinator: @MainActor FlowCoordinatable {
 
     // MARK: Routes
 
-    func profile() -> some View { makeProfile() }
+    @Route func profile() -> some View { makeProfile() }
 }
 
 // MARK: - Factory

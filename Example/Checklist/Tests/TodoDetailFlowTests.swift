@@ -84,11 +84,4 @@ struct TodoDetailFlowTests {
         await waitUntil { !flow.isPresentingModal }
         #expect(store.todo(id: todo.id)?.tags == todo.tags)
     }
-
-    @Test("the picker coordinator opts out of environment injection")
-    func injectionOptOut() {
-        let picker = TagPickerCoordinator(selected: [], tags: SampleData.tags)
-
-        #expect(!picker._injectsCoordinator)
-    }
 }

@@ -29,7 +29,7 @@ struct TabShellTests {
     @Test("re-tapping the selected tab pops its flow to the root")
     func reselectionPops() {
         let tabs = makeShell()
-        let today = tabs.selectFirstTab(.today, expecting: TodayCoordinator.self)?.activated()
+        let today = tabs.selectFirstTab(.today)?.activated()
         today?.open(SampleData.todos[0])
         #expect(today?.depth == 1)
 
@@ -61,7 +61,7 @@ struct TabShellTests {
     func playgroundTab() {
         let tabs = makeShell()
 
-        let flow = tabs.selectFirstTab(.playground, expecting: PlaygroundCoordinator.self)?.activated()
+        let flow = tabs.selectFirstTab(.playground)?.activated()
         flow?.push()
 
         #expect(tabs.hierarchyContains(MainTabCoordinator.self, .playground, as: .tab(index: 3, isSelected: true)))

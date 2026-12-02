@@ -1,7 +1,7 @@
 import SwiftUI
 import Scaffolding
 
-/// Pushed by `chooseList()`, which suspends in `routeAndWait` until this
+/// Pushed by `chooseList()`, which awaits the push until this
 /// screen leaves the stack. Picking writes the draft and pops; backing out
 /// without choosing resumes the caller just the same.
 struct ListPickerView: View {

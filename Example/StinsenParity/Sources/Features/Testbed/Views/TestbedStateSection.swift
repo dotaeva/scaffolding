@@ -25,7 +25,7 @@ struct TestbedStateSection: View {
             ReadoutRow("isPresentingModal", String(coordinator.isPresentingModal))
             ReadoutRow("flow.routeType", caseLabel(coordinator.routeType))
             ReadoutRow("screen.routeType", caseLabel(destination.routeType))
-            ReadoutRow("onDismiss count", "\(coordinator.dismissals)")
+            ReadoutRow("awaited pushes resumed", "\(coordinator.dismissals)")
 
             LabeledContent("Scratch") {
                 // `prompt:`, not the title initialiser — inside a

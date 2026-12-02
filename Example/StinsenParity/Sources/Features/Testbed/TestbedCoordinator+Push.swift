@@ -4,15 +4,9 @@ import Scaffolding
 // MARK: - Push, replace, pop
 
 extension TestbedCoordinator {
-    /// A different label each time, with `onDismiss` counting removals —
-    /// it fires exactly once however the screen leaves: a back swipe, a
-    /// pop, or the whole coordinator going away.
+    /// A different label each time.
     func pushScreen() {
-        let label = "Screen \(count(of: .screen) + 1)"
-        route(to: .screen(label: label)) { [weak self] in
-            self?.dismissals += 1
-            self?.toasts.showNeutral("onDismiss: \(label)", symbol: "arrow.uturn.backward")
-        }
+        route(to: .screen(label: "Screen \(count(of: .screen) + 1)"))
     }
 
     /// `.distinct` skips the push when the same *case* is already on top —
@@ -29,7 +23,11 @@ extension TestbedCoordinator {
 
     /// Swaps the top screen, so "back" skips the one replaced.
     func replaceTop() {
-        replaceLast(with: .screen(label: "Replaced"))
+        // Two separate mutations, not an atomic replacement; skipped while
+        // a modal is queued, because `pop()` would remove that instead.
+        guard !isPresentingModal else { return }
+        if depth > 0 { pop() }
+        route(to: .screen(label: "Replaced"))
     }
 
     /// Swaps this flow's root and clears everything above it.

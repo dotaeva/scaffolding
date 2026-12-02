@@ -13,7 +13,7 @@ struct RestorationTests {
         let app = AppCoordinator(layout: .tabs).activated()
         app.finishOnboarding()
         let tabs = app.descendant(ofType: MainTabCoordinator.self)
-        let lists = tabs?.selectFirstTab(.lists, expecting: ListsCoordinator.self)?.activated()
+        let lists = tabs?.selectFirstTab(.lists)?.activated()
         lists?.showTasks(in: .list(SampleData.lists[1]))
         lists?.open(SampleData.todos[4])
         tabs?.selectFirstTab(.search)
@@ -21,7 +21,7 @@ struct RestorationTests {
         let data = try app.captureNavigationState()
 
         let restored = AppCoordinator(layout: .tabs).activated()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.isRoot(.main))
         #expect(restored.hierarchyContains(MainTabCoordinator.self, .search, as: .tab(index: 2, isSelected: true)))
@@ -40,7 +40,7 @@ struct RestorationTests {
         let data = try app.captureNavigationState()
 
         let restored = AppCoordinator(layout: .split).activated()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.hierarchyContains(MainSplitCoordinator.self, .tasks, as: .column(.content)))
         #expect(restored.hierarchyContains(MainSplitCoordinator.self, .detail, as: .column(.detail)))
@@ -60,7 +60,7 @@ struct RestorationTests {
         let data = try app.captureNavigationState()
 
         let restored = AppCoordinator(layout: .split).activated()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         #expect(restored.hierarchyContains(TodoDetailCoordinator.self, .notes, as: .push))
     }

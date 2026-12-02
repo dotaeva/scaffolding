@@ -29,13 +29,13 @@ final class TodayCoordinator: @MainActor FlowCoordinatable {
     // The route table: one line per destination, with the bodies in
     // TodayCoordinator+Factory.swift. These declarations have to stay in the class
     // body — @Scaffoldable scans only the class declaration, so a route
-    // moved to an extension is silently untracked.
+    // moved to an extension generates no case.
 
-    func today() -> some View { makeToday() }
+    @Route func today() -> some View { makeToday() }
 
-    func todo(todo: Todo) -> any Coordinatable { makeTodo(todo: todo) }
+    @Route func todo(todo: Todo) -> TodoDetailCoordinator { makeTodo(todo: todo) }
 
-    func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
+    @Route func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
 
-    func focus() -> some View { makeFocus() }
+    @Route func focus() -> some View { makeFocus() }
 }

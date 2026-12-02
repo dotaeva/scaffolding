@@ -14,7 +14,7 @@ struct RestorationEdgeTests {
         let app = AppCoordinator(layout: .tabs).activated()
         app.finishOnboarding()
         let today = app.descendant(ofType: MainTabCoordinator.self)?
-            .selectFirstTab(.today, expecting: TodayCoordinator.self)?.activated()
+            .selectFirstTab(.today)?.activated()
         today?.addTodo()
         await waitUntil { today?.isPresentingModal == true }
         // A push inside the (non-codable) sub-flow — this depth is lost.
@@ -23,7 +23,7 @@ struct RestorationEdgeTests {
         let data = try app.captureNavigationState()
 
         let restored = AppCoordinator(layout: .tabs).activated()
-        try restored.restoreNavigationState(from: data)
+        try restored.restoreNavigationState(from: data, mode: .replay)
 
         // The modal itself is a codable route on TodayCoordinator, so it is
         // re-presented — but the sub-flow inside comes back at its root.
@@ -39,7 +39,7 @@ struct RestorationEdgeTests {
         let data = try tabApp.captureNavigationState()
 
         let splitApp = AppCoordinator(layout: .split).activated()
-        try splitApp.restoreNavigationState(from: data)
+        try splitApp.restoreNavigationState(from: data, mode: .replay)
 
         // The root case matches, so the split shell is built; its own
         // columns simply stay where they started.

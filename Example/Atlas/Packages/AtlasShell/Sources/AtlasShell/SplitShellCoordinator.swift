@@ -30,14 +30,14 @@ public final class SplitShellCoordinator: SplitCoordinatable, AtlasSelectionDele
     private weak var session: (any AtlasSessionActions)?
 
     public init(store: AtlasStore, session: any AtlasSessionActions, context: AtlasSessionContext? = nil) { self.store = store; self.session = session; self.context = context }
-    func sidebar() -> some View { AtlasSidebar() }
-    func discover() -> any Coordinatable { ExploreCoordinator(store: store, selection: self, session: context) }
-    func saved() -> any Coordinatable { SavedCoordinator(store: store, selection: self, session: context) }
-    func lab() -> any Coordinatable { LabCoordinator(session: session, context: context) }
-    func empty() -> some View { EmptyDetail() }
-    func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: context) }
+    @Route func sidebar() -> some View { AtlasSidebar() }
+    @Route func discover() -> any Coordinatable { ExploreCoordinator(store: store, selection: self, session: context) }
+    @Route func saved() -> any Coordinatable { SavedCoordinator(store: store, selection: self, session: context) }
+    @Route func lab() -> any Coordinatable { LabCoordinator(session: session, context: context) }
+    @Route func empty() -> some View { EmptyDetail() }
+    @Route func place(id: String) -> PlaceCoordinator { PlaceCoordinator(placeID: id, store: store, session: context) }
 
-    func journey(id: UUID) -> any Coordinatable {
+    @Route func journey(id: UUID) -> any Coordinatable {
         JourneyCoordinator(journeyID: id, store: store, selection: self, session: context)
     }
 

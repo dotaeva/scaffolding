@@ -20,8 +20,8 @@ public final class PlannerCoordinator: FlowCoordinatable {
         self.days = plan?.days ?? 3
         self.pace = plan?.pace ?? .unhurried
     }
-    func details() -> some View { PlanDetailsScreen() }
-    func review() -> some View { PlanReviewScreen() }
+    @Route func details() -> some View { PlanDetailsScreen() }
+    @Route func review() -> some View { PlanReviewScreen() }
 
     public func continuePlanning() { route(to: .review, policy: .distinct) }
     public func finish() {
