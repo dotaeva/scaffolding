@@ -13,13 +13,13 @@ selected.
 final class MainTabCoordinator: @MainActor TabCoordinatable {
     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .profile])
 
-    func home() -> (any Coordinatable, some View) {
+    @Route func home() -> (HomeCoordinator, some View) {
         (HomeCoordinator(), Label("Home", systemImage: "house"))
     }
-    func profile() -> (any Coordinatable, some View) {
+    @Route func profile() -> (ProfileCoordinator, some View) {
         (ProfileCoordinator(), Label("Profile", systemImage: "person"))
     }
-    func search() -> (any Coordinatable, TabRole) {
+    @Route func search() -> (any Coordinatable, TabRole) {
         (SearchCoordinator(), .search)
     }
 }
@@ -49,7 +49,7 @@ and native bar visibility. <doc:DefiningRoutes> lists every tab route shape.
 ```swift
 selectFirstTab(.profile)
 select(index: 0)
-selectFirstTab(.profile, expecting: ProfileCoordinator.self)?.popToRoot()
+selectFirstTab(.profile)?.popToRoot()   // ProfileCoordinator?, a typed tab
 ```
 
 Read the selection with `selectedTabDestination` or `selectedTabIndex`.
@@ -65,7 +65,7 @@ Override ``TabCoordinatable/shouldSelect(tab:isReselection:)`` to guard
 func shouldSelect(tab: Destinations.Meta, isReselection: Bool) -> Bool {
     if isReselection {
         if tab == .home {
-            selectFirstTab(.home, expecting: HomeCoordinator.self)?.popToRoot()
+            selectFirstTab(.home)?.popToRoot()
         }
         return true
     }
@@ -116,7 +116,7 @@ and give icon-only buttons an accessible label.
 
 | Intent | Method |
 |---|---|
-| Select | ``TabCoordinatable/selectFirstTab(_:)``, ``TabCoordinatable/selectLastTab(_:)``, ``TabCoordinatable/select(index:)``, ``TabCoordinatable/select(id:)``, plus `expecting:` overloads |
+| Select | ``TabCoordinatable/selectFirstTab(_:)``, ``TabCoordinatable/selectLastTab(_:)``, ``TabCoordinatable/select(index:)``, ``TabCoordinatable/select(id:)``; a typed tab returns its child, and `select(index:expecting:)` / `select(id:expecting:)` take the type |
 | Read selection | `selectedTabDestination`, `selectedTabIndex`, ``TabCoordinatable/isInTabItems(_:)`` |
 | Change tabs | ``TabCoordinatable/setTabs(_:)``, ``TabCoordinatable/appendTab(_:)``, ``TabCoordinatable/insertTab(_:at:)``, ``TabCoordinatable/removeFirstTab(_:)``, ``TabCoordinatable/removeLastTab(_:)`` |
 | Badge (`String?` or `Int`) | `setBadge(_:for:)`, ``TabCoordinatable/badge(for:)`` |

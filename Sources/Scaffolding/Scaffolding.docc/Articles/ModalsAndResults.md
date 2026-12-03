@@ -30,7 +30,7 @@ For a view route, apply them in the route's class-body factory:
 
 <!-- checked-swift: sheet-view-modifiers -->
 ```swift
-func filters() -> some View {
+@Route func filters() -> some View {
     FiltersView()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -52,9 +52,9 @@ extension SettingsCoordinator {
 }
 ```
 
-The presenter still calls `present(.settings, as: .sheet)`. Keep the route's
-return type `any Coordinatable`: returning `SettingsCoordinator().view` would
-make it a view route and drop the child relationship.
+The presenter still calls `present(.settings, as: .sheet)`. Keep the route
+returning the coordinator: returning `SettingsCoordinator().view` would make
+it a view route and drop the child relationship.
 
 When settings vary, pass them as ordinary inputs. If you disable interactive
 dismissal, provide a button that calls `destination.dismiss()` or
@@ -74,7 +74,7 @@ same coordinator; A is visible:
 | Presenter | ``Coordinatable/cancelPendingModals()`` | Its queued requests; the visible one stays |
 | Presenter | ``Coordinatable/dismissAllModals()`` | All its requests and their descendants |
 | Child coordinator | ``Coordinatable/dismissCoordinator()`` | The whole child flow |
-| Any presented view | `destination.dismiss()` or native `dismiss()` | That presentation |
+| A presented view, or the root screen of a presented flow | `destination.dismiss()` or native `dismiss()` | That presentation; a screen pushed inside the flow pops itself |
 
 - `dismissPresentedModal()` targets the shared host, so it can close a nested
   flow's request. The other presenter calls touch only the receiver's own
@@ -155,31 +155,28 @@ Button("Change limit") { Task { await coordinator.changeLimit() } }
 
 ## Configure the child, then await
 
-Add `expecting:` to get the child immediately. Add both labels to configure it
-before waiting. This runs inside an async coordinator action:
+A typed route returns its child immediately. Bind `awaiting:`
+to a tuple to configure the child before waiting. This runs inside an async
+coordinator action:
 
 <!-- checked-swift: combined-navigation -->
 ```swift
-let (settings, result) = present(
-    .settings, as: .sheet,
-    expecting: SettingsCoordinator.self, awaiting: Void.self
-)
+let (settings, result) = present(.settings, as: .sheet, awaiting: Void.self)
 settings?.route(to: .account)
 _ = await result() // wait until the whole settings flow closes
 
-let picking = route(
-    to: .picker, expecting: PickerCoordinator.self, awaiting: Item.self
-)
-picking.coordinator?.route(to: .favorites)
-if let item = await picking.result() {
+let (picker, picked) = route(to: .picker, awaiting: Item.self)
+picker?.route(to: .favorites)
+if let item = await picked() {
     apply(item)
 }
 ```
 
-The call returns `(coordinator: T?, result: @MainActor () async -> Result?)`
-without suspending.
+The call returns `(coordinator: Child?, result: @MainActor () async -> Result?)`
+without suspending, so it takes no `await`. In an async context an unbound
+`let x = present(.settings, awaiting:)` picks the suspending form instead;
+destructure to get the tuple.
 
-- A view route or a wrong type gives a `nil` coordinator; `result()` still works.
 - A `.distinct` skip gives a `nil` coordinator and a `result()` that returns
   `nil` immediately.
 - `result()` observes the original destination, even if it already closed.
@@ -192,7 +189,7 @@ without suspending.
 it closes, pass a closure as a route parameter:
 
 ```swift
-func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> any Coordinatable {
+@Route func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> any Coordinatable {
     LoginCoordinator(onComplete: onComplete)
 }
 
@@ -208,9 +205,9 @@ A closure parameter makes the route non-`Codable`, so it cannot be restored.
 | Intent | Method |
 |---|---|
 | Present | ``Coordinatable/present(_:as:policy:)`` |
-| Present and use the child | ``Coordinatable/present(_:as:policy:expecting:)`` |
+| Present and use the child | `present(_:as:policy:)` on a typed route |
 | Present and await a result | ``Coordinatable/present(_:as:policy:awaiting:)`` |
-| Both | ``Coordinatable/present(_:as:policy:expecting:awaiting:)`` |
+| Both | `present(_:as:policy:awaiting:)` bound to a tuple, on a typed route |
 | Close | `dismissPresentedModal()`, `dismissModal()`, `cancelPendingModals()`, `dismissAllModals()`, `dismissCoordinator()` |
 | Return a value | `dismissCoordinator(returning:)`, `destination.dismiss(returning:)` |
 | Inspect | `isPresentingModal`, `pendingModalCount` |

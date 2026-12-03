@@ -15,7 +15,7 @@ views. The tables below map **intent**, not identical operations.
 | Native | Scaffolding |
 |---|---|
 | `NavigationStack` with a root | `FlowStack(root: .library)` on a ``FlowCoordinatable`` |
-| `navigationDestination` | A class-body route: `func book(id: Int) -> some View` |
+| `navigationDestination` | A class-body route: `@Route func book(id: Int) -> some View` |
 | `NavigationLink(value:)` | `Button { coordinator.route(to: .book(id: 42)) }` |
 | `path.removeLast()` | `pop()`; `pop(_:)` stops at the root |
 | `path = []` | `popToRoot()`, which also clears the flow's modals |
@@ -57,7 +57,7 @@ opens from code, or returns a result.
 | `selection` binding | `selectFirstTab(_:)`, `select(index:)`, `selectedTabDestination` |
 | `.badge` | `setBadge(_:for:)` |
 | `.toolbar(.hidden, for: .tabBar)` | `setTabBarVisibility(.hidden)` |
-| Intercepting selection changes | Override `shouldSelect(tab:isReselection:)` |
+| Intercepting selection changes | Implement `shouldSelect(tab:isReselection:)` |
 
 ## Replace roots and split views
 

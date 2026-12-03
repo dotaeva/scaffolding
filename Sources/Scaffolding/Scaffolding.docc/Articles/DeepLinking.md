@@ -5,16 +5,15 @@ walks the tree with typed handles.
 
 ## Overview
 
-Every navigation call that lands on a child has an `expecting:` overload. It
-navigates and returns the child as `T?`, so a deep link is a chain of
-ordinary calls:
+Declare each child route with a concrete return type. A
+call that lands on it then returns the child as `Child?`, so a deep link is a
+chain of ordinary calls:
 
 ```swift
 extension AppCoordinator {
     func openProfile(userID: Int) {
         dismissAllModals()
-        let tabs = setRoot(.authenticated, expecting: MainTabCoordinator.self)
-        let profile = tabs?.selectFirstTab(.profile, expecting: ProfileCoordinator.self)
+        let profile = setRoot(.authenticated)?.selectFirstTab(.profile)
         profile?.popToRoot()
         profile?.route(to: .userDetail(id: userID))
     }
@@ -37,21 +36,21 @@ entry point, usually the root.
 
 ## Chain typed handles
 
-| Coordinator | Methods with `expecting:` |
+| Coordinator | Methods that return a typed route's child |
 |---|---|
 | Every coordinator | `present` |
 | Flow | `route`, `setRoot`, `popToFirst`, `popToLast` |
 | Root | `setRoot` |
-| Tab | `selectFirstTab`, `selectLastTab`, `select(index:)`, `select(id:)`, `appendTab`, `insertTab` |
+| Tab | `selectFirstTab`, `selectLastTab`, `appendTab`, `insertTab`; `select(index:expecting:)` and `select(id:expecting:)` take the type as an argument |
 | Split | `setDetail`, `setContent`, `setSidebar` |
 
 ```swift
-library.setDetail(.planet(id: 4), expecting: PlanetFlowCoordinator.self)?
+library.setDetail(.planet(id: 4))?   // PlanetFlowCoordinator?
     .route(to: .moon(id: 2))
 ```
 
-To configure a child and then wait for its result, combine `expecting:` with
-`awaiting:`; see <doc:ModalsAndResults#Configure-the-child-then-await>. To
+To configure a child and then wait for its result, bind `awaiting:` to a
+tuple; see <doc:ModalsAndResults#Configure-the-child-then-await>. To
 suppress animation across the chain, see <doc:Essentials#Control-animation>.
 
 ## Defer a link until it can run
@@ -73,10 +72,11 @@ func signIn(token: AuthToken) {
 
 ## Rules
 
-- **Pass the type the route actually builds.** For
-  `func authenticated() -> any Coordinatable { MainTabCoordinator() }`, pass
-  `MainTabCoordinator.self`. A wrong type returns `nil` but does not undo
-  the navigation.
+- **Type the routes you chain through.**
+  `@Route func authenticated() -> MainTabCoordinator` makes
+  `setRoot(.authenticated)` return `MainTabCoordinator?`. A route declared
+  `any Coordinatable` returns `Self`. A skipped step returns `nil` and ends
+  the chain; earlier steps are not undone.
 - **Never cache child references.** Each chain gets fresh handles.
 - **Don't `await` between steps.** Navigation is synchronous.
 - **Decide: reset or reuse.** `setRoot` always builds a fresh branch. Use

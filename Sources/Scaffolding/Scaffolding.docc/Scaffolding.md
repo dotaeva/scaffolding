@@ -51,6 +51,7 @@ rules every other guide builds on.
 ### Migration
 
 - <doc:NativeComparison>
+- <doc:MigratingTo4>
 - <doc:MigratingFromStinsen>
 
 ### Coordinator Protocols
@@ -63,8 +64,8 @@ rules every other guide builds on.
 
 ### Route Generation
 
-- ``Scaffoldable(injectsCoordinator:codable:)``
-- ``ScaffoldingIgnored()``
+- ``Scaffoldable(codable:)``
+- ``Route()``
 - ``Destinationable``
 - ``DestinationMeta``
 
@@ -115,7 +116,3 @@ rules every other guide builds on.
 - ``RootCoordinatableView``
 - ``TabCoordinatableView``
 - ``SplitCoordinatableView``
-
-### Deprecated Compatibility
-
-- ``SheetConfiguration``

@@ -35,12 +35,12 @@ a feature needs separate navigation logic:
 
 ```swift
 // Wrong: creates a nested stack inside the flow.
-func detail(item: Item) -> some View {
+@Route func detail(item: Item) -> some View {
     NavigationStack { DetailView(item: item) }
 }
 
 // Correct: the framework composes the child at the coordinator boundary.
-func detail(item: Item) -> any Coordinatable {
+@Route func detail(item: Item) -> any Coordinatable {
     DetailCoordinator(item: item)
 }
 ```
@@ -75,8 +75,8 @@ Keep sheet appearance in SwiftUI: use plain `.sheet` and apply
 `interactiveDismissDisabled` to the presented view. For child flows, apply them
 to the child's container in `customize(_:)` (in an extension). Pass ordinary
 inputs if settings vary. The configured `.sheet(...)` factory,
-`SheetConfiguration`, and `destination.modalConfiguration` are deprecated;
-native modifiers do not populate that compatibility metadata.
+`SheetConfiguration`, and `destination.modalConfiguration` have been removed;
+`ModalPresentationType` is just `.sheet` or `.fullScreenCover`.
 
 `pop()` removes the last stored entry, which may be a modal. On an empty stack,
 it attempts to dismiss the coordinator. `pop(_:)` stops at the root. Modal
@@ -92,9 +92,9 @@ import Scaffolding
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home() -> some View { HomeView() }
-    func detail(id: Int) -> some View { DetailView(id: id) }
-    func settings() -> any Coordinatable { SettingsCoordinator() }
+    @Route func home() -> some View { HomeView() }
+    @Route func detail(id: Int) -> some View { DetailView(id: id) }
+    @Route func settings() -> any Coordinatable { SettingsCoordinator() }
 }
 
 extension HomeCoordinator {
@@ -110,28 +110,54 @@ extension HomeCoordinator {
 
 The recommended shape is class body = container, stored state, and routes;
 same-file extensions = actions, deep links, computed chrome, and `customize`.
-A member macro cannot see extensions. A route declared there is untracked;
-`customize` declared there needs no `@ScaffoldingIgnored`.
+A function is a route only when it carries `@Route`; nothing is inferred from
+return types. A member macro cannot see extensions, so `@Route` there
+generates no case. Unmarked functions (`customize`, view builders, factories)
+are never routes, wherever they live.
 
-| Tracked return type | Meaning |
+| `@Route` return type | Meaning |
 |---|---|
 | `some View` | View destination |
 | `any Coordinatable` | Child coordinator |
-| `(any Coordinatable, some View)` | Tab child and label |
+| A concrete coordinator, such as `SettingsCoordinator` | Typed child coordinator |
+| `(Child, some View)` | Tab child and label |
 | `(some View, some View)` | Tab view and label |
-| `(any Coordinatable, TabRole)` or `(some View, TabRole)` | Tab content and role |
-| `(any Coordinatable, some View, TabRole)` | Tab child, label, and role |
+| `(Child, TabRole)` or `(some View, TabRole)` | Tab content and role |
+| `(Child, some View, TabRole)` | Tab child, label, and role |
 | `(some View, some View, TabRole)` | Tab view, label, and role |
 
-A concrete child return such as `-> LoginCoordinator` does **not** generate a
-route. Use `any Coordinatable`. Properties, initializers, deinitializers,
-`Void` actions, concrete return types, closures, arrays, and other tuple shapes
-are skipped automatically.
+`Child` is `any Coordinatable` or a concrete coordinator type. `@Route` on any
+other return type, or on `customize(_:)`, does not compile. A coordinator with
+no `@Route` that has a function returning a view, `any Coordinatable`, or a
+tab tuple is an error too; that is what code
+written for inferred routes reports. There is no `@ScaffoldingIgnored` and no
+`@ScaffoldingRoute`. If an app type named `Route` shadows the macro, write
+`@Scaffolding.Route`.
 
-Use `@ScaffoldingIgnored` only on a class-body function whose return type is
-tracked but which is not a route: `customize(_:)`, a shared view builder, or an
-unrouted coordinator factory. Do not annotate properties or `Void` helpers.
-There is no opt-in tracking attribute.
+### Typed child routes
+
+Return the concrete coordinator instead of `any Coordinatable`. Navigating to
+the route then returns that coordinator's type, so a chain needs no cast and
+no type argument:
+
+```swift
+@Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+
+route(to: .settings)?.route(to: .account)     // SettingsCoordinator?
+```
+
+A typed tab names its child as the first tuple element:
+`@Route func home() -> (HomeCoordinator, some View)`. Every call that reaches a child
+has the typed form: `route`, `present`, `setRoot`, `popToFirst` / `popToLast`,
+`selectFirstTab` / `selectLastTab`, `appendTab` / `insertTab`, and
+`setDetail` / `setContent` / `setSidebar`. It returns `nil` when the request is
+skipped (`.distinct`, unavailable route) or nothing matches (a case not in the
+stack, a missing tab). A route returning `any Coordinatable`
+or a view still navigates but returns `Self`. Prefer typed routes for any child
+you chain into; keep `any Coordinatable` when one route builds different
+coordinators. Routes inside `#if` or marked `@available` keep the untyped
+call. There is no `expecting:` argument on route-based calls; only
+`select(index:expecting:)` and `select(id:expecting:)` take one.
 
 Route factories must be synchronous, nonthrowing instance methods with unique
 names and storable parameter types. Generic/opaque, variadic, and `inout`
@@ -172,7 +198,7 @@ hosted as a pushed or modal child can dismiss its enclosing branch.
 Each independent tab usually returns a flow and a label:
 
 ```swift
-func home() -> (any Coordinatable, some View) {
+@Route func home() -> (any Coordinatable, some View) {
     (HomeCoordinator(), Label("Home", systemImage: "house"))
 }
 ```
@@ -189,7 +215,8 @@ the label view does not reliably identify the native tab item.
 a new selection; a re-tap has `isReselection == true` and ignores the return value.
 Programmatic selection bypasses the hook, so redirection does not recurse.
 
-For a custom bar, hide the native bar with `visibility: .hidden`, use unlabeled
+For a custom bar, hide the native bar with `visibility: .hidden` (applied on
+iOS and Mac Catalyst), use unlabeled
 routes returning `any Coordinatable` / `some View`, and render ordinary buttons
 from the coordinator's state. Attach the bar in `customize(_:)`. If guarding
 or re-taps matter, call `shouldSelect` yourself before programmatic selection.
@@ -254,22 +281,21 @@ A child returns with `dismissCoordinator(returning:)`. A view-only route reads
 `@Environment(\.destination)` and calls `destination.dismiss(returning:)`.
 Native `@Environment(\.dismiss)` keeps its usual behavior.
 
-Combine labels when the child must be configured before waiting:
+Bind `awaiting:` on a typed route to a tuple when the child must be configured
+before waiting:
 
 ```swift
-let (picker, result) = present(
-    .picker, expecting: PickerCoordinator.self, awaiting: Item.self
-)
+let (picker, result) = present(.picker, awaiting: Item.self)
 picker?.route(to: .favorites)
 let item = await result()
 ```
 
-The combined call returns `(coordinator: T?, result: @MainActor () async -> Result?)`
-synchronously. Only `result()` suspends. `present` supports all four protocols,
-including generic `C: Coordinatable`; `route` supports flows.
+The tuple form returns `(coordinator: Child?, result: @MainActor () async -> Result?)`
+synchronously, without `await`. Only `result()` suspends. In an async context an
+unbound `let x = present(.picker, awaiting:)` picks the suspending form, so
+destructure to get the tuple. `present` supports all four protocols; `route`
+supports flows. The tuple form needs a typed route.
 
-- A view-only route or mismatched child type yields a nil handle; its result
-  channel still works.
 - A `.distinct` skip yields a nil handle and an immediately nil result; it
   does not wait on an existing destination.
 - A result remains available after dismissal and can be read again.
@@ -283,9 +309,10 @@ Awaiting callers may navigate again safely. A retained destination dismissal
 handle is inert after its route has gone. Constructor callbacks remain useful
 for repeated updates before dismissal; closure payloads cannot be `Codable`.
 
-`replaceLast`, navigation `onDismiss:` and typed trailing closures, and
-`presentAndWait` are deprecated. Use ordinary `route` / `present` with `awaiting:`
-for a value or nil. Do not generate new deprecated calls. For an explicit
+Navigation takes no completion closures: the `onDismiss:` overloads, typed
+trailing closures, `presentAndWait`, and `routeAndWait` have been removed. Use
+`route` / `present` with `awaiting:` for a value or nil, and `awaiting: Void.self`
+to wait for dismissal only. `replaceLast` has been removed too. For an explicit
 pushed-screen replacement, guard `depth > 0`, pop, and route **only when no modal
 is queued**. These are separate mutations, not an atomic replacement. Use
 `setRoot` when the intent is a new flow root.
@@ -293,18 +320,19 @@ is queued**. These are separate mutations, not an atomic replacement. Use
 ## Deep links and hierarchy orientation
 
 Deep links live on a coordinator or the orchestrator owning the entry point.
-Views should call one action, not assemble a multi-step chain. Use typed handles:
+Views should call one action, not assemble a multi-step chain. Chain through
+typed routes:
 
 ```swift
 func openProfile(userID: Int) {
-    let tabs = setRoot(.authenticated, expecting: MainTabCoordinator.self)
-    let profile = tabs?.selectFirstTab(.profile, expecting: ProfileCoordinator.self)
-    profile?.route(to: .userDetail(id: userID))
+    setRoot(.authenticated)?            // MainTabCoordinator?
+        .selectFirstTab(.profile)?      // ProfileCoordinator?
+        .route(to: .userDetail(id: userID))
 }
 ```
 
 Choose deliberately whether a link resets or reuses an existing branch.
-`expecting:` returns nil for a wrong child type; it does not undo the navigation.
+A skipped step returns nil and ends the chain; earlier steps are not undone.
 Never cache child references for later deep links. From another coordinator,
 reach upward with `ancestor(ofType:)`; from a view, read the nearest or ancestor
 coordinator through `@Environment(Type.self)`.
@@ -334,8 +362,7 @@ Use `presentationType` for adaptive Back/Close chrome.
 ## Environment and previews
 
 Scaffolding injects the owning coordinator and ancestors into managed views.
-`@Scaffoldable(injectsCoordinator: false)` hides only that coordinator, not its
-ancestors. A non-optional typed environment lookup fails when the type is absent;
+A view reading its own coordinator type gets the nearest one. A non-optional typed environment lookup fails when the type is absent;
 this is not a Swift concurrency issue. Use an optional lookup only if absence
 is valid for that reusable view.
 
@@ -361,9 +388,10 @@ throws encoding failures; `captureNavigationStateWithReport(version:)` returns
 best-effort data and diagnostics. An unsupported capture root throws; unsupported
 children restore at their initial state.
 
-`restoreNavigationStateWithReport(from:mode:migrate:)` defaults to `.replace`;
-the original `restoreNavigationState(from:)` retains `.replay`. Choose replacement
-for seeded or repeated restoration. The migration hook runs before mutation;
+`restoreNavigationStateWithReport(from:mode:migrate:)` defaults to `.replace`.
+`restoreNavigationState(from:mode:)` takes the mode explicitly; there is no
+mode-less overload. Choose replacement for seeded or repeated
+restoration. The migration hook runs before mutation;
 application versions are separate from the library schema.
 
 Snapshots persist navigation, not domain stores, local form state, tasks, awaited
@@ -374,14 +402,15 @@ partial recovery. See the restoration skill for scope and migration details.
 All families expose `setTransitionAnimation(_:)`. A synchronous
 `withNavigationTransaction(animation: .disabled)` or `.custom(...)` scope applies
 across a chain and restores on return/throw. It does not carry into a new task.
-`setRoot(_:animation: nil)` inherits the configured default; use `.disabled`
-for a per-operation suppression of implicit animations too.
+`setRoot(_:animation: nil)` inherits the configured default. To suppress
+animation for one operation, wrap the call in
+`withNavigationTransaction(animation: .disabled)`.
 
 ## Test decisions without rendering
 
 Link **ScaffoldingTesting** only into tests. Use `@MainActor` Swift Testing suites,
 `activated()`, and public queries or typed `hierarchyContains(_:_:as:)` assertions.
-Use `expecting:` when the test navigates; `descendant(ofType:)` finds an
+Use the child a typed route returns when the test navigates; `descendant(ofType:)` finds an
 already-created child when an app action performed the navigation.
 
 ```swift
@@ -396,7 +425,7 @@ cards.dismissPresentedModal()
 
 `waitUntil` uses deadlines and returns `Bool`; timeout records a test issue,
 while cancellation returns false. Guard failure before awaiting work that cannot
-finish. The old iteration-count overload is deprecated.
+finish. There is no iteration-count overload.
 
 Test `shouldSelect` directly for guards; programmatic selection bypasses it.
 Test task cancellation separately from dismissal: cancellation leaves UI in place.

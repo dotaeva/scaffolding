@@ -13,9 +13,9 @@ another flow, in which case it shares that flow's stack.
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home() -> some View { HomeView() }
-    func detail(id: Int) -> some View { DetailView(id: id) }
-    func settings() -> any Coordinatable { SettingsCoordinator() }
+    @Route func home() -> some View { HomeView() }
+    @Route func detail(id: Int) -> some View { DetailView(id: id) }
+    @Route func settings() -> any Coordinatable { SettingsCoordinator() }
 }
 ```
 
@@ -43,8 +43,8 @@ Return `any Coordinatable` from a route. How you open it decides the stack:
 | `present(.settings)` | Its own stack inside the sheet |
 
 Inside the child, `pop()` walks its own entries and `dismissCoordinator()`
-removes the whole child. Get a handle while navigating with
-`route(to: .settings, expecting: SettingsCoordinator.self)`.
+removes the whole child. Declare the route with a concrete return type, and `route(to: .settings)` hands the child back; see
+<doc:DefiningRoutes#Type-a-child-route>.
 
 ## Start deeper than the root
 
@@ -89,9 +89,9 @@ after a pop, a back gesture, or restoration.
 
 | Intent | Method |
 |---|---|
-| Push | `route(to:policy:)`, plus `expecting:` and `awaiting:` overloads |
+| Push | `route(to:policy:)`, which returns the child for a typed route, plus `awaiting:` |
 | Pop | `pop()`, `pop(_:)`, `popToRoot()`, `popToFirst(_:)`, `popToLast(_:)` |
-| Replace the root | `setRoot(_:animation:)`, `setRoot(_:animation:expecting:)` |
+| Replace the root | `setRoot(_:animation:)` |
 | Present | `present(_:as:policy:)`; see <doc:ModalsAndResults> |
 | Pushed count and top case (modals excluded) | `depth`, `topDestination` |
 | Entries matching a case (root excluded, modals included) | `isInStack(_:)`, `count(of:)` |

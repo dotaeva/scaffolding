@@ -13,8 +13,8 @@ once per scene. Keep these snapshots separate from your app's data.
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home() -> some View { HomeView() }
-    func detail(id: Item.ID) -> some View { DetailView(id: id) }
+    @Route func home() -> some View { HomeView() }
+    @Route func detail(id: Item.ID) -> some View { DetailView(id: id) }
 }
 ```
 
@@ -51,7 +51,7 @@ if let data = UserDefaults.standard.data(forKey: "navigation") {
 | Mode | Behavior |
 |---|---|
 | ``NavigationRestorationMode/replace`` | Clears existing pushes and modals first. Use it for seeded stacks and repeated restores. |
-| ``NavigationRestorationMode/replay`` | Replays the snapshot on top of the current state; a flow whose saved root differs is cleared by the root change. The default of ``Coordinatable/restoreNavigationState(from:)``. |
+| ``NavigationRestorationMode/replay`` | Replays the snapshot on top of the current state; a flow whose saved root differs is cleared by the root change. |
 
 In `.replace` mode, an unchanged root, tab, or column whose child has no saved
 state is rebuilt through its route factory. This resets unsupported children to
@@ -85,8 +85,9 @@ such as `tabs[1]`. `restoreNavigationStateWithReport` defaults to `.replace`.
 
 `version:` is **your** snapshot version; advance it when route payloads
 change. The library records its own schema separately. Snapshots without a
-version read as version 0. The migration hook runs before decoding and
-before any navigation changes:
+version read as version 0. The migration hook runs after the version
+is read, before the snapshot is fully decoded and before any navigation
+changes:
 
 ```swift
 let report = try appCoordinator.restoreNavigationStateWithReport(from: data) { bytes, oldVersion in

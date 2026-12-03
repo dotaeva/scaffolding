@@ -6,18 +6,18 @@ changes.
 ## Overview
 
 A ``RootCoordinatable`` shows one root destination at a time.
-``RootCoordinatable/setRoot(_:animation:)`` removes the current branch with
-all its pushes and modals, then builds the new one — even when the case is
-unchanged.
+``RootCoordinatable/setRoot(_:animation:)`` builds the new destination — even when
+the case is unchanged — installs it, and removes the previous branch with all
+its pushes and modals.
 
 ```swift
 @MainActor @Observable @Scaffoldable
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
-    func unauthenticated() -> any Coordinatable { LoginCoordinator() }
-    func authenticated() -> any Coordinatable { MainTabCoordinator() }
-    func login() -> any Coordinatable { LoginCoordinator() }
+    @Route func unauthenticated() -> any Coordinatable { LoginCoordinator() }
+    @Route func authenticated() -> MainTabCoordinator { MainTabCoordinator() }
+    @Route func login() -> any Coordinatable { LoginCoordinator() }
 }
 
 extension AppCoordinator {
@@ -69,7 +69,7 @@ The login flow finishes with `dismissCoordinator(returning: token)`.
 | Intent | Method |
 |---|---|
 | Replace the branch | ``RootCoordinatable/setRoot(_:animation:)`` |
-| Replace it and use the child | ``RootCoordinatable/setRoot(_:animation:expecting:)`` |
+| Replace it and use the child | `setRoot(_:animation:)` on a typed route |
 | Check the branch | ``RootCoordinatable/isRoot(_:)`` |
 | Present above the branch | ``Coordinatable/present(_:as:policy:)``; see <doc:ModalsAndResults> |
 | Default animation | ``RootCoordinatable/setTransitionAnimation(_:)`` |

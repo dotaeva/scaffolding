@@ -27,11 +27,13 @@ screens internal; see <doc:ModularApps>.
 
 ## Declare routes in the class body
 
-``Scaffoldable(injectsCoordinator:codable:)`` turns each class-body function
-returning `some View` or `any Coordinatable` into a `Destinations` case.
+``Scaffoldable(codable:)`` turns each class-body function
+marked `@Route` into a `Destinations` case.
 Parameters become associated values.
 
-- Return `any Coordinatable` for a child. `-> LoginCoordinator` is not a route.
+- Return the concrete coordinator, such as `LoginCoordinator`, for a child you
+  chain into, or `any Coordinatable` when one route builds different
+  coordinators. An unmarked function is never a route.
 - Functions in extensions are never routes. Put actions, deep links, and
   `customize(_:)` there.
 - Keep factories free of side effects; navigate from actions.
@@ -77,7 +79,6 @@ Every managed view receives its coordinator and all of its ancestors:
 
 - A missing non-optional lookup crashes — typically in an isolated preview.
   Use an optional lookup only when absence is valid for a reusable view.
-- `@Scaffoldable(injectsCoordinator: false)` hides only that coordinator.
 - Coordinators do not read `@Environment`. Pass dependencies to their
   initializers.
 
@@ -169,17 +170,16 @@ labels:
 | Need | Add | Returns |
 |---|---|---|
 | Just navigate | — | `Self`, for chaining |
-| The child now | `expecting: PickerCoordinator.self` | `PickerCoordinator?` |
+| The child now | A concrete return type on the route | `PickerCoordinator?` |
 | A result later | `awaiting: Item.self` + `await` | `Item?` |
 | Dismissal only | `awaiting: Void.self` + `await` | `Void?` |
-| Both | `expecting:` + `awaiting:` | `(coordinator, result)`; only `await result()` suspends |
+| Both | `awaiting:` bound to a tuple, on a typed route | `(coordinator, result)`; only `await result()` suspends |
 
 - A swipe, a plain dismissal, or a type mismatch makes `awaiting:` return
   `nil`. Cancelling the waiting task returns `nil` and leaves the UI in place.
-- `expecting:` returns `nil` for a view route or another type; the
-  navigation still happens.
-- Never store child references. Take them from `expecting:` when you
-  navigate.
+- A typed route returns `nil` only when the request is skipped. A route
+  declared `any Coordinatable` or `some View` returns `Self` instead.
+- Never store child references. Take them from the call that navigates.
 
 ## Know the surprising semantics
 
@@ -203,8 +203,8 @@ scope:
 
 ```swift
 withNavigationTransaction(animation: .disabled) {
-    let tabs = app.setRoot(.main, expecting: MainTabCoordinator.self)
-    tabs?.selectFirstTab(.home, expecting: HomeCoordinator.self)?
+    app.setRoot(.main)?
+        .selectFirstTab(.home)?
         .route(to: .detail(id: itemID))
 }
 ```

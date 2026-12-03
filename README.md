@@ -24,9 +24,9 @@ composes them into native SwiftUI stacks, tabs, sheets, and split views.
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home() -> some View { HomeView() }
-    func detail(item: Item) -> some View { DetailView(item: item) }
-    func settings() -> any Coordinatable { SettingsCoordinator() }
+    @Route func home() -> some View { HomeView() }
+    @Route func detail(item: Item) -> some View { DetailView(item: item) }
+    @Route func settings() -> any Coordinatable { SettingsCoordinator() }
 }
 ```
 

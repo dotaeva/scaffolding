@@ -31,8 +31,8 @@ import Scaffolding
 final class LibraryCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<LibraryCoordinator>(root: .library)
 
-    func library() -> some View { LibraryView() }
-    func book(title: String) -> some View { BookView(title: title) }
+    @Route func library() -> some View { LibraryView() }
+    @Route func book(title: String) -> some View { BookView(title: title) }
 }
 
 struct LibraryView: View {
@@ -87,7 +87,7 @@ A route can return a coordinator instead of a view. Add this route to
 `LibraryCoordinator`'s class body:
 
 ```swift
-func settings() -> any Coordinatable { SettingsCoordinator() }
+@Route func settings() -> any Coordinatable { SettingsCoordinator() }
 ```
 
 Then define the child:
@@ -98,7 +98,7 @@ Then define the child:
 final class SettingsCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<SettingsCoordinator>(root: .settings)
 
-    func settings() -> some View { SettingsView() }
+    @Route func settings() -> some View { SettingsView() }
 }
 
 struct SettingsView: View {
@@ -120,7 +120,7 @@ one screen and `dismissCoordinator()` closes the whole flow.
 ## Name multi-step actions
 
 A view may make one direct call. When an action combines steps, name it on the
-coordinator, in an extension so the macro doesn't treat it as a route:
+coordinator. An extension keeps the class body to state and routes:
 
 ```swift
 extension LibraryCoordinator {

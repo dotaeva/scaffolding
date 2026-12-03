@@ -22,9 +22,9 @@ final class LibraryCoordinator: @MainActor SplitCoordinatable {
 
     private(set) var selectedPlanetID: Int?
 
-    func sidebar() -> some View { SidebarList() }
-    func placeholder() -> some View { ContentUnavailableView.search }
-    func planet(id: Int) -> any Coordinatable { PlanetFlowCoordinator(id: id) }
+    @Route func sidebar() -> some View { SidebarList() }
+    @Route func placeholder() -> some View { ContentUnavailableView.search }
+    @Route func planet(id: Int) -> PlanetFlowCoordinator { PlanetFlowCoordinator(id: id) }
 }
 
 extension LibraryCoordinator {
@@ -48,15 +48,15 @@ coordinator, so nothing is lost when the size class changes.
 
 ``SplitCoordinatable/setDetail(_:policy:)``,
 ``SplitCoordinatable/setContent(_:policy:)``, and
-``SplitCoordinatable/setSidebar(_:policy:)`` remove the old column branch —
-its waiters resolve with `nil` — and install a fresh one.
+``SplitCoordinatable/setSidebar(_:policy:)`` install a fresh destination and
+remove the old column branch; its waiters resolve with `nil`.
 
 - Guard re-selection on domain identity, as `select(_:)` does above.
   ``RoutePolicy/distinct`` compares cases only, so `.planet(id: 1)` matches
   `.planet(id: 2)`.
 - Keep selection highlight in a native `List(selection:)`, synced with the
   coordinator's state.
-- `setContent(_:)` adds a middle column at runtime; `removeContent()` drops it.
+- `setContent(_:policy:)` adds a middle column at runtime; `removeContent()` drops it.
 - A detail change does not close an overlaid iPad sidebar. Call
   `setColumnVisibility(.detailOnly)` when your layout needs that.
 
@@ -69,7 +69,7 @@ whole split — `searchable`, `inspector`, overlays — in `customize(_:)`.
 
 | Intent | Method |
 |---|---|
-| Replace a column | ``SplitCoordinatable/setSidebar(_:policy:)``, ``SplitCoordinatable/setContent(_:policy:)``, ``SplitCoordinatable/setDetail(_:policy:)``, plus `expecting:` overloads |
+| Replace a column | ``SplitCoordinatable/setSidebar(_:policy:)``, ``SplitCoordinatable/setContent(_:policy:)``, ``SplitCoordinatable/setDetail(_:policy:)``; each returns the child for a typed route |
 | Remove the middle column | ``SplitCoordinatable/removeContent()`` |
 | Show or hide columns | ``SplitCoordinatable/setColumnVisibility(_:)``, ``SplitCoordinatable/toggleSidebar()`` |
 | Choose the compact column | ``SplitCoordinatable/setPreferredCompactColumn(_:)`` |

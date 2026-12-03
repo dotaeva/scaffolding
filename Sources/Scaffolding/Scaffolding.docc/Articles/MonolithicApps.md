@@ -87,7 +87,7 @@ actor, with the imports described in <doc:TestingCoordinators>:
     let app = AppCoordinator().activated()
     app.finishOnboarding()
     let settings = try #require(app.descendant(ofType: MainTabCoordinator.self)?
-        .selectFirstTab(.settings, expecting: SettingsCoordinator.self))
+        .selectFirstTab(.settings))   // a typed tab
 
     settings.restartOnboarding()
 

@@ -53,8 +53,8 @@ public final class PlannerCoordinator: @MainActor FlowCoordinatable {
 
     public init(place: Place) { self.place = place }
 
-    func details() -> some View { PlanDetailsScreen() }
-    func review() -> some View { PlanReviewScreen() }
+    @Route func details() -> some View { PlanDetailsScreen() }
+    @Route func review() -> some View { PlanReviewScreen() }
 }
 
 extension PlannerCoordinator {
@@ -106,7 +106,7 @@ public final class SettingsCoordinator: @MainActor FlowCoordinatable {
 
     public init(session: any SessionActions) { self.session = session }
 
-    func settings() -> some View { SettingsScreen() }
+    @Route func settings() -> some View { SettingsScreen() }
 }
 
 extension SettingsCoordinator {
@@ -152,15 +152,14 @@ public func choose(_ id: String) {
 ## Link deep from the composition root
 
 Only the composition root imports every feature, so cross-module deep links
-live there and chain public types with `expecting:`:
+live there and chain through public typed routes:
 
 ```swift
 // AppFeature package
 func openPlace(_ id: String) {
-    let tabs = setRoot(.workspace, expecting: TabShellCoordinator.self)
-    let explore = tabs?.selectFirstTab(.discover, expecting: ExploreCoordinator.self)
+    let explore = setRoot(.workspace)?.selectFirstTab(.discover)   // ExploreCoordinator?
     explore?.popToRoot()
-    explore?.route(to: .place(id: id), expecting: PlaceCoordinator.self)?.showHighlights()
+    explore?.route(to: .place(id: id))?.showHighlights()           // PlaceCoordinator?
 }
 ```
 
