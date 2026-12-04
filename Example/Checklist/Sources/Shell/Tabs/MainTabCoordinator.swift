@@ -44,7 +44,7 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
 
     @Route func settings() -> (SettingsCoordinator, some View) { makeSettings() }
 
-    @Route func stats() -> (any Coordinatable, some View) { makeStats() }
+    @Route func stats() -> (StatsCoordinator, some View) { makeStats() }
 
     @Route func statsLocked() -> some View { makeStatsLocked() }
 }

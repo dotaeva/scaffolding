@@ -19,9 +19,9 @@ public final class TabShellCoordinator: TabCoordinatable {
         setTabAccessibilityIdentifier("tab.lab", for: .lab)
         updateBadge()
     }
-    @Route func discover() -> (ExploreCoordinator, some View) { (ExploreCoordinator(store: store, session: context), Label("Discover", systemImage: "globe.europe.africa")) }
-    @Route func saved() -> (SavedCoordinator, some View) { (SavedCoordinator(store: store, session: context), Label("Saved", systemImage: "bookmark")) }
-    @Route func lab() -> (LabCoordinator, some View) { (LabCoordinator(session: session, context: context), Label("Lab", systemImage: "square.stack.3d.up")) }
+    @Route public func discover() -> (ExploreCoordinator, some View) { (ExploreCoordinator(store: store, session: context), Label("Discover", systemImage: "globe.europe.africa")) }
+    @Route public func saved() -> (SavedCoordinator, some View) { (SavedCoordinator(store: store, session: context), Label("Saved", systemImage: "bookmark")) }
+    @Route public func lab() -> (LabCoordinator, some View) { (LabCoordinator(session: session, context: context), Label("Lab", systemImage: "square.stack.3d.up")) }
 
     public func updateBadge() {
         let count = store.savedIDs.count + store.plans.count

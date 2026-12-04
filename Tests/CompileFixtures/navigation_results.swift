@@ -6,25 +6,25 @@ import Scaffolding
 final class ResultFlow: FlowCoordinatable {
     var stack = FlowStack<ResultFlow>(root: .screen)
     @Route func screen() -> some View { ResultScreen() }
-    @Route func child() -> ResultFlow { ResultFlow() }
+    @Route func child() -> ResultFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultRoot: RootCoordinatable {
     var root = Root<ResultRoot>(root: .child)
-    @Route func child() -> ResultFlow { ResultFlow() }
+    @Route func child() -> ResultFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultTabs: TabCoordinatable {
     var tabItems = TabItems<ResultTabs>(tabs: [.child])
-    @Route func child() -> ResultFlow { ResultFlow() }
+    @Route func child() -> ResultFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ResultSplit: SplitCoordinatable {
     var columns = SplitColumns<ResultSplit>(sidebar: .child, detail: .child)
-    @Route func child() -> ResultFlow { ResultFlow() }
+    @Route func child() -> ResultFlow { .init() }
 }
 
 struct ResultScreen: View {

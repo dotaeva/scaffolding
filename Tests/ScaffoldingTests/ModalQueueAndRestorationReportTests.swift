@@ -8,7 +8,7 @@ final class ReportingFlow: FlowCoordinatable {
     var stack = FlowStack<ReportingFlow>(root: .home)
     @Route func home() -> some View { EmptyView() }
     @Route func number(_ value: Double) -> some View { Text("\(value)") }
-    @Route func unsupported() -> any Coordinatable { ReattachFlow() }
+    @Route func unsupported() -> ReattachFlow { .init() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
     @Route func future() -> some View { EmptyView() }
 }
@@ -79,7 +79,7 @@ struct ModalQueueAndRestorationReportTests {
         let child = ReattachFlow()
         let flow = ReattachFlow()
         flow.present(.screen(1))
-        flow.route(to: .child(ReattachRoot(child)))
+        flow.route(to: .wrapper(ReattachRoot(child)))
         flow.activated()
         child.present(.screen(2))
         #expect(child.pendingModalCount == 1)

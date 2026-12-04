@@ -11,8 +11,8 @@
 }
 
 // ✅ A screen that needs its own hierarchy is a child coordinator.
-@Route func detail(item: Item) -> any Coordinatable {
-    DetailCoordinator(item: item)
+@Route func detail(item: Item) -> DetailCoordinator {
+    .init(item: item)
 }
 ```
 
@@ -64,7 +64,7 @@ Deep trees (root → tabs → flows → presented sub-flows) make it easy to los
 
 - **View → nearest coordinator:** `@Environment(HomeCoordinator.self)`. All ancestors are injected too (`@Environment(AppCoordinator.self)` from any depth) — see `scaffolding-environment`.
 - **Coordinator → ancestor:** `ancestor(ofType: AppCoordinator.self)` walks the `parent` chain to the nearest match (`nil` when absent). The right way to expose e.g. a sign-out that belongs to the app root: `ancestor(ofType: AppCoordinator.self)?.setRoot(.unauthenticated)`.
-- **Coordinator → descendant:** the child a typed route call returns (`scaffolding-routing` → `deep-linking.md`). Never store child references.
+- **Coordinator → descendant:** the child a child route call returns (`scaffolding-routing` → `deep-linking.md`). Never store child references.
 - **Where am I:** `coordinator.routeType` says how the coordinator was presented (`.root` / `.push` / `.sheet` / `.fullScreenCover`; `routeType.isModal` collapses the modal cases). Views ask the same about their own screen via `@Environment(\.destination).routeType` — the two can differ (a view pushed inside a sheet-presented flow reads `.push`; its flow reads `.sheet`). Flow stack queries (`depth`, `topDestination`, `isInStack`, `count(of:)`, `isPresentingModal`) are in `scaffolding-routing` → `push-pop.md`.
 - **Debugging:** `print(coordinator.hierarchyRoot.debugHierarchy())` dumps the whole live tree from anywhere, side-effect-free — verify your mental model against it before changing navigation code (see `scaffolding-state-restoration`).
 
@@ -82,7 +82,7 @@ Deep trees (root → tabs → flows → presented sub-flows) make it easy to los
 ## Compatibility
 
 - Swift 6.2 toolchain (`@Observable`, macros, strict concurrency). Platform floor iOS 18 / macOS 15 / tvOS 18 / watchOS 11 / macCatalyst 18; `TabRole` is available unconditionally.
-- Result closures and coordinator actions are `@MainActor`-isolated. Navigation takes no completion closures; use typed routes and `awaiting:`.
+- Result closures and coordinator actions are `@MainActor`-isolated. Navigation takes no completion closures; use child routes and `awaiting:`.
 - Native environment values (`\.dismiss`, `\.scenePhase`, `\.openURL`) compose fine; `\.dismiss` works for both pops and modal dismissal because Scaffolding wraps `NavigationStack`.
 - On macOS, `.fullScreenCover` renders as a sheet while retaining its recorded route type.
 - A host presents the front request in its shared sheet/cover queue. Presented children have separate hosts. Shared flow requests are collected in hierarchy/path order, not global timestamp order.

@@ -18,8 +18,8 @@ import Observation
 /// final class AppCoordinator: @MainActor RootCoordinatable {
 ///     var root = Root<AppCoordinator>(root: .login)
 ///
-///     @Route func login() -> any Coordinatable { LoginCoordinator() }
-///     @Route func main() -> any Coordinatable { MainTabCoordinator() }
+///     @Route func login() -> LoginCoordinator { .init() }
+///     @Route func main() -> MainTabCoordinator { .init() }
 /// }
 /// ```
 ///

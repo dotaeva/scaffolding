@@ -22,11 +22,11 @@ extension ListsCoordinator {
         )
     }
 
-    func makeTodo(todo: Todo) -> any Coordinatable {
+    func makeTodo(todo: Todo) -> TodoDetailCoordinator {
         TodoDetailCoordinator(todo: todo, store: store)
     }
 
-    func makeNewTodo(source: TaskSource) -> any Coordinatable {
+    func makeNewTodo(source: TaskSource) -> NewTodoCoordinator {
         NewTodoCoordinator(source: source, store: store)
     }
 }

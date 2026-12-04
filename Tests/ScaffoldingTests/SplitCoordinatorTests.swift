@@ -23,7 +23,7 @@ final class MacroSplitCoordinator: @MainActor SplitCoordinatable {
 
     @Route func sidebar() -> some View { EmptyView() }
     @Route func placeholder() -> some View { EmptyView() }
-    @Route func planetFlow() -> any Coordinatable { MacroCodableCoordinator() }
+    @Route func planetFlow() -> MacroCodableCoordinator { .init() }
 
     // Void return type — never tracked by the macro.
     func selectPlanets() {

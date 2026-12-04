@@ -4,7 +4,7 @@ A `SplitCoordinatable` wraps a `NavigationSplitView`: a sidebar column, an optio
 
 ## Defining one
 
-Column assignment lives in the `SplitColumns` initializer, not in the route functions — routes keep the ordinary `@Route` return types (`some View`, `any Coordinatable`, or a concrete coordinator; tab tuples don't apply here).
+Column assignment lives in the `SplitColumns` initializer, not in the route functions — routes keep the ordinary `@Route` return types (`some View` or a concrete coordinator; tab tuples don't apply here).
 
 ```swift
 @MainActor @Observable @Scaffoldable
@@ -21,7 +21,7 @@ final class LibraryCoordinator: @MainActor SplitCoordinatable {
 
     @Route func sidebar() -> some View { SidebarList() }
     @Route func placeholder() -> some View { ContentUnavailableView.search }
-    @Route func planet(id: Int) -> PlanetFlowCoordinator { PlanetFlowCoordinator(id: id) }
+    @Route func planet(id: Int) -> PlanetFlowCoordinator { .init(id: id) }
 
     // Sidebar rows call this. Guard re-selection on domain state — NOT
     // `policy: .distinct`: every planet is the same `.planet` case, and
@@ -40,7 +40,7 @@ Three-column form: `SplitColumns(sidebar:content:detail:)` — sidebar → conte
 ## Column semantics
 
 - `setDetail(_:policy:)` / `setContent(_:policy:)` / `setSidebar(_:policy:)` **replace** the column, like a `setRoot` — the previous destination is torn down (its awaiting callers resume once, a child coordinator loses its pushed state). `.distinct` makes re-selection a no-op, but it compares **case identity only** — associated values are ignored, so with one parameterized case (`.planet(id:)`) guard on domain state as above; use `.distinct` only when each selectable destination is its own case.
-- On a typed route all three return the column's child for deep links: `split.setDetail(.planet(id: 4))?.route(to: .moon(id: 2))`.
+- On a child route all three return the column's child for deep links: `split.setDetail(.planet(id: 4))?.route(to: .moon(id: 2))`.
 - A child `FlowCoordinatable` in a column builds its own `NavigationStack` there — exactly the composition SwiftUI expects inside a split-view column. Pushes, pops, and modals inside the column are ordinary flow calls.
 - Column children cannot `dismissCoordinator()` — columns are structural, like tabs (a warning is logged). Replace the column instead.
 - Selection *highlight* stays in the sidebar view; the coordinator owns only which destination the detail column shows. Use a native `List(selection:)` synced with the coordinator's domain state. Platform caveat: the iPad portrait **overlay** sidebar does not auto-dismiss after a selection when the detail is coordinator-driven (SwiftUI only auto-hides it for selection-bound details) — the user taps the detail area to close it, or hide it with `setColumnVisibility(.detailOnly)` when you know the sidebar is overlaid.
@@ -60,7 +60,7 @@ Three-column form: `SplitColumns(sidebar:content:detail:)` — sidebar → conte
 
 ## Modals
 
-`present(_:as:policy:)`, typed routes and `awaiting:` (including the tuple form), modal queue helpers, and `isPresentingModal` all work exactly as on `TabCoordinatable` — the modal renders above the whole split view.
+`present(_:as:policy:)`, child routes and `awaiting:` (including the tuple form), modal queue helpers, and `isPresentingModal` all work exactly as on `TabCoordinatable` — the modal renders above the whole split view.
 
 ## Placement rule (hard)
 

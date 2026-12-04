@@ -2,13 +2,13 @@ import Observation
 import Scaffolding
 
 // No SwiftUI import: the generated typed members must not need one.
-@MainActor @Observable @Scaffoldable public final class Child: FlowCoordinatable { public var stack = FlowStack<Child>(root: .next); public init() {}; @Route public func next() -> Child { Child() } }
+@MainActor @Observable @Scaffoldable public final class Child: FlowCoordinatable { public var stack = FlowStack<Child>(root: .next); public init() {}; @Route public func next() -> Child { .init() } }
 
 @MainActor @Observable @Scaffoldable public final class Probe: RootCoordinatable {
     public var root = Root<Probe>(root: .child)
     public init() {}
-    @Route public func child() -> Child { Child() }
-    @Route public func tagged(_ tag: String, handler: @escaping () -> Void) -> Child { Child() }
+    @Route public func child() -> Child { .init() }
+    @Route public func tagged(_ tag: String, handler: @escaping () -> Void) -> Child { .init() }
 }
 
 @MainActor public func consume(_ probe: Probe) {

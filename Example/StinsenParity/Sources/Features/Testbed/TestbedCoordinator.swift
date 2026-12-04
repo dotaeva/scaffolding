@@ -41,10 +41,10 @@ final class TestbedCoordinator: @MainActor FlowCoordinatable {
 
     /// A child *coordinator* on this same stack: it owns its own routes
     /// and `dismissCoordinator()` removes the whole thing, not one screen.
-    @Route func childTestbed() -> any Coordinatable { makeChildTestbed() }
+    @Route func childTestbed() -> TestbedCoordinator { makeChildTestbed() }
 
     /// A sub-flow that exists to return a number.
-    @Route func picker() -> any Coordinatable { makePicker() }
+    @Route func picker() -> PickerCoordinator { makePicker() }
 }
 
 // MARK: - Presented content

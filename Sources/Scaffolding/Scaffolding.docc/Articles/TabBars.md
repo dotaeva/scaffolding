@@ -19,7 +19,7 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
     @Route func profile() -> (ProfileCoordinator, some View) {
         (ProfileCoordinator(), Label("Profile", systemImage: "person"))
     }
-    @Route func search() -> (any Coordinatable, TabRole) {
+    @Route func search() -> (SearchCoordinator, TabRole) {
         (SearchCoordinator(), .search)
     }
 }
@@ -85,7 +85,7 @@ recurse.
 Keep the coordinator and replace only the chrome:
 
 1. Hide the native bar with `TabItems(tabs: [...], visibility: .hidden)`.
-2. Return plain `any Coordinatable` or `some View` from tab routes; labels
+2. Return the child coordinator or `some View` alone from tab routes; labels
    are optional.
 3. Render buttons that read `selectedTabDestination` and call
    `selectFirstTab(_:)`, and attach the bar in `customize(_:)`:

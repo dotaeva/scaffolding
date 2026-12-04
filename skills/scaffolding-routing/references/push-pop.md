@@ -90,4 +90,4 @@ Plain synchronous push/pop methods return `self` (`@discardableResult`), so sequ
 coordinator.popToRoot().route(to: .settings)
 ```
 
-Typed routes, where `route(to:)` returns the child coordinator, are covered in `deep-linking.md`.
+Child routes, where `route(to:)` returns the child coordinator, are covered in `deep-linking.md`.

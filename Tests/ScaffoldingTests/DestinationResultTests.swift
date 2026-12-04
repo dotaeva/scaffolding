@@ -287,5 +287,5 @@ struct DestinationResultTests {
 private final class ResultReuseHost: FlowCoordinatable {
     var stack = FlowStack<ResultReuseHost>(root: .home)
     @Route func home() -> some View { EmptyView() }
-    @Route func child(_ coordinator: HomeFlowCoordinator) -> any Coordinatable { coordinator }
+    @Route func child(_ coordinator: HomeFlowCoordinator) -> HomeFlowCoordinator { coordinator }
 }

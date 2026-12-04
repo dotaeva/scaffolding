@@ -8,7 +8,7 @@ final class AvailabilityFlow: FlowCoordinatable {
     var stack = FlowStack<AvailabilityFlow>(root: .home)
     @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func future(id: Int) -> FixtureFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
@@ -16,7 +16,7 @@ final class AvailabilityRoot: RootCoordinatable {
     var root = Root<AvailabilityRoot>(root: .home)
     @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func future(id: Int) -> FixtureFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
@@ -24,7 +24,7 @@ final class AvailabilityTabs: TabCoordinatable {
     var tabItems = TabItems<AvailabilityTabs>(tabs: [.home])
     @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func future(id: Int) -> FixtureFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
@@ -32,7 +32,7 @@ final class AvailabilitySplit: SplitCoordinatable {
     var columns = SplitColumns<AvailabilitySplit>(sidebar: .home, detail: .home)
     @Route func home() -> some View { EmptyView() }
     @available(macOS 99, iOS 99, tvOS 99, watchOS 99, *)
-    @Route func future(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func future(id: Int) -> FixtureFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -50,6 +50,14 @@ final class IdentitySecond: FlowCoordinatable {
 }
 
 @MainActor @Observable @Scaffoldable
+final class IdentityHost: FlowCoordinatable {
+    var stack = FlowStack<IdentityHost>(root: .home)
+    @Route func home() -> some View { EmptyView() }
+    @Route func first(_ value: IdentityFirst) -> IdentityFirst { value }
+    @Route func second(_ value: IdentitySecond) -> IdentitySecond { value }
+}
+
+@MainActor @Observable @Scaffoldable
 final class UnpersistedFlow: FlowCoordinatable {
     var stack = FlowStack<UnpersistedFlow>(root: .home, pushing: [.detail(id: 1)])
     @Route func home() -> some View { EmptyView() }
@@ -59,26 +67,26 @@ final class UnpersistedFlow: FlowCoordinatable {
 @MainActor @Observable @Scaffoldable(codable: true)
 final class RestorationFlow: FlowCoordinatable {
     var stack = FlowStack<RestorationFlow>(root: .child)
-    @Route func child() -> any Coordinatable { UnpersistedFlow() }
+    @Route func child() -> UnpersistedFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class RestorationRoot: RootCoordinatable {
     var root = Root<RestorationRoot>(root: .child)
-    @Route func child() -> any Coordinatable { UnpersistedFlow() }
+    @Route func child() -> UnpersistedFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class RestorationTabs: TabCoordinatable {
     var tabItems = TabItems<RestorationTabs>(tabs: [.other, .child], selectedIndex: 1)
-    @Route func child() -> any Coordinatable { UnpersistedFlow() }
-    @Route func other() -> any Coordinatable { FixtureFlow() }
+    @Route func child() -> UnpersistedFlow { .init() }
+    @Route func other() -> FixtureFlow { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class RestorationSplit: SplitCoordinatable {
     var columns = SplitColumns<RestorationSplit>(sidebar: .other, content: .child, detail: .child)
-    @Route func child() -> any Coordinatable { UnpersistedFlow() }
+    @Route func child() -> UnpersistedFlow { .init() }
     @Route func other() -> some View { EmptyView() }
 }
 
@@ -150,11 +158,11 @@ struct NavigationInvariantTests {
     }
 
     @Test func equalPublicIDsDoNotShareOwnershipOrResults() async throws {
-        let host = ReattachFlow()
+        let host = IdentityHost()
         let first = IdentityFirst()
         let second = IdentitySecond()
-        let a = host._present(.child(first), expecting: IdentityFirst.self, awaiting: Int.self)
-        let b = host._present(.child(second), as: .fullScreenCover, expecting: IdentitySecond.self, awaiting: Int.self)
+        let a = host._present(.first(first), expecting: IdentityFirst.self, awaiting: Int.self)
+        let b = host._present(.second(second), as: .fullScreenCover, expecting: IdentitySecond.self, awaiting: Int.self)
         #expect(first.routeType == .sheet)
         #expect(second.routeType == .fullScreenCover)
         second.dismissCoordinator(returning: 7)

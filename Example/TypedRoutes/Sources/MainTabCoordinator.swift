@@ -14,7 +14,7 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
         (BrowseCoordinator(), Label("Browse", systemImage: "sidebar.left"))
     }
 
-    @Route func compose(draft: String) -> ComposeCoordinator { ComposeCoordinator(draft: draft) }
+    @Route func compose(draft: String) -> ComposeCoordinator { .init(draft: draft) }
 }
 
 extension MainTabCoordinator {

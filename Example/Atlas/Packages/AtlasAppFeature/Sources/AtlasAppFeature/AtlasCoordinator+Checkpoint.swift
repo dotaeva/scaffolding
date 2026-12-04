@@ -16,7 +16,7 @@ extension AtlasCoordinator {
     }
 
     public func saveCheckpoint() {
-        guard isRoot(.workspace) else {
+        guard isShowingWorkspace else {
             session.show("Start exploring before saving a navigation checkpoint.")
             return
         }
@@ -57,7 +57,7 @@ extension AtlasCoordinator {
             checkpointData = checkpoint
             restoreCheckpoint()
         }
-        if isRoot(.welcome), store.hasStarted { setRoot(.workspace(layout: layout)) }
+        if isRoot(.welcome), store.hasStarted { showWorkspace() }
     }
 
     private func containsModal(_ nodes: [HierarchyNode]) -> Bool {

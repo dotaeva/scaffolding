@@ -2,7 +2,7 @@
 
 These APIs run on `@MainActor`. Standalone `awaiting:` calls suspend until the
 destination leaves the hierarchy (pop, swipe, `dismissModal`,
-`dismissCoordinator`, root swap). `awaiting:` bound to a tuple on a typed route
+`dismissCoordinator`, root swap). `awaiting:` bound to a tuple on a child route
 returns the child immediately and an async closure that waits for that removal.
 
 ## Wait-only push — flows only
@@ -54,7 +54,7 @@ A result of the wrong type also resumes with `nil` — keep the `awaiting:` type
 
 ## `awaiting:` as a tuple — child now, result later
 
-On a typed route, bind the call to a tuple when you need to
+On a child route, bind the call to a tuple when you need to
 configure the child before waiting. The call itself takes no `await`:
 
 ```swift
@@ -74,8 +74,8 @@ The call is synchronous and returns
 `(coordinator: T?, result: @MainActor () async -> Result?)`. Only `result()`
 suspends. `present` supports flow, root, tab, and split coordinators.
 
-- The tuple form exists only for typed routes; a view route or an
-  `any Coordinatable` route has only the suspending form.
+- The tuple form exists only for child routes; a view route has only the
+  suspending form.
 - If `.distinct` skips navigation, the tuple has a nil child and a closure
   that returns `nil` immediately; it does not wait on the existing route.
 - A result delivered before waiting remains available. Repeated calls to

@@ -15,9 +15,9 @@ its pushes and modals.
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
-    @Route func unauthenticated() -> any Coordinatable { LoginCoordinator() }
-    @Route func authenticated() -> MainTabCoordinator { MainTabCoordinator() }
-    @Route func login() -> any Coordinatable { LoginCoordinator() }
+    @Route func unauthenticated() -> LoginCoordinator { .init() }
+    @Route func authenticated() -> MainTabCoordinator { .init() }
+    @Route func login() -> LoginCoordinator { .init() }
 }
 
 extension AppCoordinator {
@@ -69,7 +69,7 @@ The login flow finishes with `dismissCoordinator(returning: token)`.
 | Intent | Method |
 |---|---|
 | Replace the branch | ``RootCoordinatable/setRoot(_:animation:)`` |
-| Replace it and use the child | `setRoot(_:animation:)` on a typed route |
+| Replace it and use the child | `setRoot(_:animation:)` on a child route |
 | Check the branch | ``RootCoordinatable/isRoot(_:)`` |
 | Present above the branch | ``Coordinatable/present(_:as:policy:)``; see <doc:ModalsAndResults> |
 | Default animation | ``RootCoordinatable/setTransitionAnimation(_:)`` |

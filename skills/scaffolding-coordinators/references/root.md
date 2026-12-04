@@ -7,8 +7,8 @@ Use when the **entire view hierarchy** is replaced at once: authentication ↔ m
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
-    @Route func unauthenticated() -> any Coordinatable { LoginCoordinator() }
-    @Route func authenticated()   -> MainTabCoordinator { MainTabCoordinator() }
+    @Route func unauthenticated() -> LoginCoordinator { .init() }
+    @Route func authenticated()   -> MainTabCoordinator { .init() }
 
     func signIn()  { setRoot(.authenticated) }
     func signOut() { setRoot(.unauthenticated) }

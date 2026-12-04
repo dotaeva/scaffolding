@@ -32,7 +32,7 @@ extension MainTabCoordinator {
     }
 
     /// Added and removed at runtime from Settings.
-    func makeStats() -> (any Coordinatable, some View) {
+    func makeStats() -> (StatsCoordinator, some View) {
         (StatsCoordinator(store: store), Label("Stats", systemImage: "chart.bar.fill"))
     }
 

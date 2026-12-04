@@ -19,7 +19,7 @@ import Observation
 /// final class MainTabCoordinator: @MainActor TabCoordinatable {
 ///     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .settings])
 ///
-///     @Route func home() -> (any Coordinatable, some View) {
+///     @Route func home() -> (HomeCoordinator, some View) {
 ///         (HomeCoordinator(), Label("Home", systemImage: "house"))
 ///     }
 ///     @Route func settings() -> (some View, some View) {

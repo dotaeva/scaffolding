@@ -20,10 +20,10 @@ public final class JourneyCoordinator: FlowCoordinatable {
         self.journeyID = journeyID; self.store = store; self.selection = selection; self.session = session
     }
     @Route func summary() -> some View { JourneyScreen() }
-    @Route func planner() -> any Coordinatable {
-        PlannerCoordinator(place: PlaceCatalog.place(plan?.placeID ?? "") ?? PlaceCatalog.all[0], plan: plan)
+    @Route func planner() -> PlannerCoordinator {
+        .init(place: PlaceCatalog.place(plan?.placeID ?? "") ?? PlaceCatalog.all[0], plan: plan)
     }
-    @Route func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
+    @Route func place(id: String) -> PlaceCoordinator { .init(placeID: id, store: store, session: session) }
 }
 
 extension JourneyCoordinator {

@@ -37,14 +37,17 @@ final class TypedHomeFlow: @MainActor FlowCoordinatable {
     @Route func home() -> some View { EmptyView() }
     @Route func detail(id: Int) -> some View { EmptyView() }
 
-    @Route func settings() -> TypedSettingsFlow { TypedSettingsFlow() }
+    @Route func settings() -> TypedSettingsFlow { .init() }
 
-    @Route func profile(userID: Int) -> TypedProfileFlow { TypedProfileFlow(userID: userID) }
+    @Route func profile(userID: Int) -> TypedProfileFlow { .init(userID: userID) }
 
     /// A second route to the same child type shares its overloads.
-    @Route func preferences() -> TypedSettingsFlow { TypedSettingsFlow() }
+    @Route func preferences() -> TypedSettingsFlow { .init() }
 
-    @Route func legacy() -> any Coordinatable { TypedSettingsFlow() }
+    // A route inside #if keeps the untyped call.
+    #if canImport(SwiftUI)
+    @Route func conditional() -> TypedSettingsFlow { .init() }
+    #endif
 
     // A concrete return without the attribute stays a plain helper.
     func makeSettings() -> TypedSettingsFlow { TypedSettingsFlow() }
@@ -62,9 +65,9 @@ final class TypedAppRoot: @MainActor RootCoordinatable {
 
     @Route func splash() -> some View { EmptyView() }
 
-    @Route func main() -> TypedHomeFlow { TypedHomeFlow() }
+    @Route func main() -> TypedHomeFlow { .init() }
 
-    @Route func tabs() -> TypedTabs { TypedTabs() }
+    @Route func tabs() -> TypedTabs { .init() }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -74,7 +77,7 @@ final class TypedSplit: @MainActor SplitCoordinatable {
     @Route func sidebar() -> some View { EmptyView() }
     @Route func placeholder() -> some View { EmptyView() }
 
-    @Route func profile(userID: Int) -> TypedProfileFlow { TypedProfileFlow(userID: userID) }
+    @Route func profile(userID: Int) -> TypedProfileFlow { .init(userID: userID) }
 }
 
 @MainActor @Observable @Scaffoldable
@@ -89,9 +92,9 @@ final class TypedTabs: @MainActor TabCoordinatable {
 
     @Route func settings() -> (TypedSettingsFlow, TabRole) { (TypedSettingsFlow(), .search) }
 
-    @Route func untyped() -> (any Coordinatable, some View) { (TypedSettingsFlow(), Text("Untyped")) }
+    @Route func plain() -> (some View, some View) { (Text("Plain"), Text("Plain")) }
 
-    @Route func compose() -> TypedSettingsFlow { TypedSettingsFlow() }
+    @Route func compose() -> TypedSettingsFlow { .init() }
 }
 
 /// Whether the compiler inferred `Expected` for the value, with no annotation
@@ -142,12 +145,12 @@ struct TypedRouteTests {
         #expect(home.topDestination == .preferences)
     }
 
-    @Test("Untyped routes and stored enum values keep returning Self")
+    @Test("View routes, conditional routes, and stored enum values keep returning Self")
     func untypedCallsAreUnchanged() {
         let home = TypedHomeFlow().activated()
 
         #expect(inferred(home.route(to: .detail(id: 1)), is: TypedHomeFlow.self))
-        #expect(inferred(home.route(to: .legacy), is: TypedHomeFlow.self))
+        #expect(inferred(home.route(to: .conditional), is: TypedHomeFlow.self))
 
         let stored: TypedHomeFlow.Destinations = .settings
         #expect(inferred(home.route(to: stored), is: TypedHomeFlow.self))
@@ -290,8 +293,8 @@ struct TypedRouteTests {
         #expect(inferred(inserted, is: TypedSettingsFlow?.self))
         #expect(inserted?.parent === tabs)
 
-        #expect(inferred(tabs.appendTab(.untyped), is: TypedTabs.self))
-        #expect(inferred(tabs.selectFirstTab(.untyped), is: TypedTabs.self))
+        #expect(inferred(tabs.appendTab(.plain), is: TypedTabs.self))
+        #expect(inferred(tabs.selectFirstTab(.plain), is: TypedTabs.self))
         #expect(tabs.tabItems.tabs.count == 5)
     }
 

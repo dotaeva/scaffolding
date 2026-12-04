@@ -12,7 +12,7 @@ final class BrowseCoordinator: @MainActor SplitCoordinatable {
     @Route func people() -> some View { PeopleScreen() }
     @Route func placeholder() -> some View { PlaceholderScreen() }
 
-    @Route func profile(userID: Int) -> ProfileCoordinator { ProfileCoordinator(userID: userID) }
+    @Route func profile(userID: Int) -> ProfileCoordinator { .init(userID: userID) }
 }
 
 extension BrowseCoordinator {

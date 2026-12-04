@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "Tests/CompileFixtures"
 EXPECTED_ERRORS = {
     "opaque_parameter": "Scaffolding routes cannot be generic",
+    "erased_child": "cannot return any Coordinatable",
     "readonly_storage": "setter is inaccessible",
     "readonly_erased_storage": "get-only property",
     "overloaded_routes": "Scaffolding routes must have unique names",

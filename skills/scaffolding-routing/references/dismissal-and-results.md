@@ -51,8 +51,8 @@ new navigation safely. Each destination resolves once. The closure-based
 A child that reports several times before dismissal can receive a callback:
 
 ```swift
-@Route func editor(onChange: @escaping @MainActor (Draft) -> Void) -> any Coordinatable {
-    EditorCoordinator(onChange: onChange)
+@Route func editor(onChange: @escaping @MainActor (Draft) -> Void) -> EditorCoordinator {
+    .init(onChange: onChange)
 }
 
 func startEditing() {
@@ -67,4 +67,4 @@ The presenter does not observe the child's internal state. Callback route
 payloads are incompatible with `@Scaffoldable(codable: true)`.
 
 For non-async entry points that need one result, use a task or the tuple form
-of `awaiting:` on a typed route. See `async-navigation.md`.
+of `awaiting:` on a child route. See `async-navigation.md`.

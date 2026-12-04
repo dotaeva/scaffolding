@@ -50,11 +50,11 @@ extension AuthenticatedSplitCoordinator {
         }
     }
 
-    func makeHome() -> any Coordinatable { HomeCoordinator(store: store) }
+    func makeHome() -> HomeCoordinator { HomeCoordinator(store: store) }
 
-    func makeProfile() -> any Coordinatable { ProfileCoordinator(user: user, store: store) }
+    func makeProfile() -> ProfileCoordinator { ProfileCoordinator(user: user, store: store) }
 
-    func makeTestbed() -> any Coordinatable { TestbedCoordinator(toasts: toasts) }
+    func makeTestbed() -> TestbedCoordinator { TestbedCoordinator(toasts: toasts) }
 
-    func makeCreateTodo() -> any Coordinatable { CreateTodoCoordinator() }
+    func makeCreateTodo() -> CreateTodoCoordinator { CreateTodoCoordinator() }
 }

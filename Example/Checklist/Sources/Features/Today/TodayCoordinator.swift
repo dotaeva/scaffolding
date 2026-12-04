@@ -35,7 +35,7 @@ final class TodayCoordinator: @MainActor FlowCoordinatable {
 
     @Route func todo(todo: Todo) -> TodoDetailCoordinator { makeTodo(todo: todo) }
 
-    @Route func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
+    @Route func newTodo(source: TaskSource) -> NewTodoCoordinator { makeNewTodo(source: source) }
 
     @Route func focus() -> some View { makeFocus() }
 }

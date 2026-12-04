@@ -1,7 +1,7 @@
 # Migrating from 3.x to 4.0
 
-Mark your routes, type the children you chain into, and replace the removed
-closure, sheet-configuration, and compatibility APIs.
+Mark your routes, return each child's concrete coordinator, and replace the
+removed closure, sheet-configuration, and compatibility APIs.
 
 ## Overview
 
@@ -13,9 +13,11 @@ Work in this order. Each step leaves fewer errors for the next one.
 
 1. Add `@Route` to every route function.
 2. Delete `@ScaffoldingIgnored`.
-3. Replace `expecting:` and typed trailing closures with typed routes.
-4. Replace `onDismiss:` closures and the `…AndWait` calls with `awaiting:`.
-5. Fix the remaining removed calls from the table in
+3. Return the concrete coordinator from every child route.
+4. Replace `expecting:` and typed trailing closures with the child the call
+   returns.
+5. Replace `onDismiss:` closures and the `…AndWait` calls with `awaiting:`.
+6. Fix the remaining removed calls from the table in
    <doc:MigratingTo4#Replace-the-other-removed-APIs>.
 
 ## Mark every route
@@ -30,8 +32,11 @@ func settings() -> any Coordinatable { SettingsCoordinator() }
 
 // 4.0
 @Route func home() -> some View { HomeView() }
-@Route func settings() -> any Coordinatable { SettingsCoordinator() }
+@Route func settings() -> SettingsCoordinator { .init() }
 ```
+
+The child route also changes its return type; see
+<doc:MigratingTo4#Return-the-concrete-coordinator>.
 
 A coordinator you have not migrated reports one macro error,
 "This coordinator declares no routes", next to missing-case errors at its
@@ -62,11 +67,65 @@ func customize(_ view: AnyView) -> some View { view.tint(.indigo) }
 `@Route` on `customize(_:)`, or on a function that does not return a view,
 a coordinator, or a tab tuple, is an error.
 
-## Type the children you chain into
+## Return the concrete coordinator
+
+A child route can no longer return `any Coordinatable`. Return the
+coordinator the route builds, alone or as a tab tuple's first element:
+
+```swift
+// 3.x
+func settings() -> any Coordinatable { SettingsCoordinator() }
+func home() -> (any Coordinatable, some View) {
+    (HomeCoordinator(), Label("Home", systemImage: "house"))
+}
+
+// 4.0
+@Route func settings() -> SettingsCoordinator { .init() }
+@Route func home() -> (HomeCoordinator, some View) {
+    (HomeCoordinator(), Label("Home", systemImage: "house"))
+}
+```
+
+A route still written with `any Coordinatable` reports "@Route cannot return
+any Coordinatable; name the concrete coordinator type". Its case is still
+generated, so you get one error per route, not one per call site.
+
+- **A route that built different coordinators** becomes one route per
+  coordinator. Choose the route where you navigate:
+
+  ```swift
+  // 3.x
+  func main() -> any Coordinatable {
+      layout == .split ? MainSplitCoordinator() : MainTabCoordinator()
+  }
+
+  // 4.0
+  @Route func tabs() -> MainTabCoordinator { .init() }
+  @Route func split() -> MainSplitCoordinator { .init() }
+
+  func showShell() {
+      switch layout {
+      case .tabs: setRoot(.tabs)
+      case .split: setRoot(.split)
+      }
+  }
+  ```
+
+  A check such as `isRoot(.main)` becomes `isRoot(.tabs) || isRoot(.split)`.
+  A restored snapshot names the route it was captured with, so check the root
+  after restoring if the layout can differ between capture and restore.
+- **A route that hosted a coordinator passed in** as `any Coordinatable`
+  takes the concrete type as its parameter, one route per type.
+- **In a `public` coordinator**, the typed call is as visible as its route
+  function. Mark a route `public` to chain into it from another module. A
+  route left internal may build an internal coordinator.
+- **The child must be as visible as the route function.** A `private`
+  coordinator class cannot be returned from an internal route.
+
+## Chain through the returned child
 
 Route-based calls no longer take `expecting:` or a typed trailing closure.
-Return the concrete coordinator from the route instead, and the call returns
-it:
+The call returns the route's coordinator instead:
 
 ```swift
 // 3.x
@@ -76,7 +135,7 @@ route(to: .settings, expecting: SettingsCoordinator.self)?
     .route(to: .account)
 
 // 4.0
-@Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+@Route func settings() -> SettingsCoordinator { .init() }
 
 route(to: .settings)?
     .route(to: .account)
@@ -97,20 +156,16 @@ route(to: .settings)?
 
 This applies to `route`, `present`, `setRoot`, `popToFirst`, `popToLast`,
 `selectFirstTab`, `selectLastTab`, `appendTab`, `insertTab`, `setDetail`,
-`setContent`, and `setSidebar`. A typed tab names its child first in the
-tuple: `@Route func home() -> (HomeCoordinator, some View)`.
+`setContent`, and `setSidebar`.
 
-- A typed call returns `nil` when the request is skipped. An untyped route
-  (`any Coordinatable` or `some View`) still returns `Self`.
+- The call returns `nil` when the request is skipped. A view route still
+  returns `Self`.
 - Routes inside `#if` or marked `@available`, and calls that rely on a
-  default argument, keep the untyped call.
-- Keep `any Coordinatable` when one route builds different coordinators. To
-  chain into such a child, split the route into one typed route per
-  coordinator.
+  default argument, keep the untyped call and return `Self`.
 - `select(index:expecting:)` and `select(id:expecting:)` are unchanged; an
   index or identifier carries no type.
 
-See <doc:DefiningRoutes#Type-a-child-route> and <doc:DeepLinking>.
+See <doc:DefiningRoutes#Return-the-child-a-route-builds> and <doc:DeepLinking>.
 
 ## Await results instead of passing closures
 
@@ -141,7 +196,7 @@ _ = await route(to: .detail(id: id), awaiting: Void.self)
 From a synchronous action, wrap the call in a `Task`.
 
 The 3.x call that combined `expecting:` with `awaiting:` drops `expecting:`
-on a typed route. Binding to a tuple returns immediately; only `result()`
+on a child route. Binding to a tuple returns immediately; only `result()`
 suspends:
 
 ```swift
@@ -300,7 +355,7 @@ cards.dismissPresentedModal()
 
 ## Check behavior that changed
 
-- A typed route call can return `nil`. Code that discarded the `Self` result
+- A child route call can return `nil`. Code that discarded the `Self` result
   of `route` or `present` compiles unchanged; code that chained on it now
   chains on the child, optionally.
 - A route that returns a coordinator now runs its factory when the

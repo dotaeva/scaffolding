@@ -11,8 +11,8 @@ private final class SendingRouteFlow: FlowCoordinatable {
         received.append(value)
         return Text(value)
     }
-    @Route func child(value: sending String) -> any Coordinatable {
-        SendingChildFlow(title: value)
+    @Route func child(value: sending String) -> SendingChildFlow {
+        .init(title: value)
     }
 }
 

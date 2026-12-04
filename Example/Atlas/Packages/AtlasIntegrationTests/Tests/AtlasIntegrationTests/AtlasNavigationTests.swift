@@ -21,7 +21,7 @@ struct AtlasNavigationTests {
         let welcome = try #require(app.descendant(ofType: WelcomeCoordinator.self))
         welcome.begin()
         app.activated()
-        #expect(app.isRoot(.workspace))
+        #expect(app.isShowingWorkspace)
         #expect(app.descendant(ofType: WelcomeCoordinator.self) == nil)
         #expect(app.descendant(ofType: TabShellCoordinator.self) != nil)
     }

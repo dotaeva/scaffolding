@@ -36,7 +36,7 @@ entry point, usually the root.
 
 ## Chain typed handles
 
-| Coordinator | Methods that return a typed route's child |
+| Coordinator | Methods that return a child route's coordinator |
 |---|---|
 | Every coordinator | `present` |
 | Flow | `route`, `setRoot`, `popToFirst`, `popToLast` |
@@ -72,11 +72,10 @@ func signIn(token: AuthToken) {
 
 ## Rules
 
-- **Type the routes you chain through.**
+- **Chain through child routes.**
   `@Route func authenticated() -> MainTabCoordinator` makes
-  `setRoot(.authenticated)` return `MainTabCoordinator?`. A route declared
-  `any Coordinatable` returns `Self`. A skipped step returns `nil` and ends
-  the chain; earlier steps are not undone.
+  `setRoot(.authenticated)` return `MainTabCoordinator?`. A skipped step
+  returns `nil` and ends the chain; earlier steps are not undone.
 - **Never cache child references.** Each chain gets fresh handles.
 - **Don't `await` between steps.** Navigation is synchronous.
 - **Decide: reset or reuse.** `setRoot` always builds a fresh branch. Use

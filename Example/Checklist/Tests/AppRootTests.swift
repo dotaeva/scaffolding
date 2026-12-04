@@ -18,7 +18,7 @@ struct AppRootTests {
 
         app.finishOnboarding()
 
-        #expect(app.isRoot(.main))
+        #expect(app.isRoot(.tabs))
         #expect(app.descendant(ofType: MainTabCoordinator.self) != nil)
     }
 

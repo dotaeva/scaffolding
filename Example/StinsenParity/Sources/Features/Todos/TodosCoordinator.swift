@@ -25,5 +25,5 @@ final class TodosCoordinator: @MainActor FlowCoordinatable {
 
     /// A child coordinator rather than a view-only sheet, because it
     /// returns a value.
-    @Route func createTodo() -> any Coordinatable { makeCreateTodo() }
+    @Route func createTodo() -> CreateTodoCoordinator { makeCreateTodo() }
 }

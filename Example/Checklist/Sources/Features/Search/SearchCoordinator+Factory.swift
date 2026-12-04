@@ -12,7 +12,7 @@ extension SearchCoordinator {
         SearchView(viewModel: SearchViewModel(store: store))
     }
 
-    func makeTodo(todo: Todo) -> any Coordinatable {
+    func makeTodo(todo: Todo) -> TodoDetailCoordinator {
         TodoDetailCoordinator(todo: todo, store: store)
     }
 }

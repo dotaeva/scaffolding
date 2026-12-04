@@ -37,5 +37,5 @@ extension PlaygroundCoordinator {
     }
 
     /// A sub-flow whose whole job is returning a value.
-    func makePicker() -> any Coordinatable { PlaygroundPickerCoordinator() }
+    func makePicker() -> PlaygroundPickerCoordinator { PlaygroundPickerCoordinator() }
 }

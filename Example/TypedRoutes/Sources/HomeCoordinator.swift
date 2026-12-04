@@ -11,13 +11,16 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
     @Route func home() -> some View { HomeScreen() }
     @Route func detail(id: Int) -> some View { DetailScreen(id: id) }
 
-    // Typed child routes.
-    @Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+    // Child routes name the coordinator they build.
+    @Route func settings() -> SettingsCoordinator { .init() }
 
-    @Route func profile(userID: Int) -> ProfileCoordinator { ProfileCoordinator(userID: userID) }
+    @Route func profile(userID: Int) -> ProfileCoordinator { .init(userID: userID) }
 
-    // An untyped child route still works, but navigation to it returns Self.
-    @Route func help() -> any Coordinatable { SettingsCoordinator() }
+    // A child route inside #if keeps the untyped call: navigation to it
+    // returns Self.
+    #if os(iOS)
+    @Route func help() -> SettingsCoordinator { .init() }
+    #endif
 }
 
 extension HomeCoordinator {
@@ -82,7 +85,7 @@ extension HomeCoordinator {
         popToFirst(.settings)?.popToRoot()              // SettingsCoordinator?
     }
 
-    // MARK: Untyped
+    // MARK: Conditional routes stay untyped
 
     func openHelp() {
         route(to: .help)                                // HomeCoordinator
@@ -131,7 +134,7 @@ private struct HomeScreen: View {
                 Button("Sheet: pick a name (awaiting: tuple)") { Task { await coordinator.pickAccountName() } }
                 LabeledContent("Last picked", value: coordinator.lastPickedName)
             }
-            Section("Untyped") {
+            Section("Conditional route") {
                 Button("Push help") { coordinator.openHelp() }
             }
             Section("Tab shell") {

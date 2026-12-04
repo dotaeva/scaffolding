@@ -150,7 +150,7 @@ final class UnauthenticatedCoordinator: @MainActor FlowCoordinatable {
 
     @Route func login() -> some View { LoginScreen() }
     @Route func forgotPassword() -> some View { ForgotPasswordScreen() }
-    @Route func registration() -> RegistrationCoordinator { RegistrationCoordinator() }
+    @Route func registration() -> RegistrationCoordinator { .init() }
 }
 
 struct LoginScreen: View {
@@ -168,8 +168,8 @@ struct LoginScreen: View {
 1. Replace each `@Root` / `@Route` property and its `make…` function with one
    **class-body** function marked ``Route()``. The function name is the case.
 2. Return `some View` for a screen and the concrete coordinator for a child
-   flow. Return `any Coordinatable` only when one route builds different
-   coordinators.
+   flow. A route that built different coordinators becomes one route per
+   coordinator.
 3. Name the root in `FlowStack(root:)`. The root is an ordinary route.
 4. Drop the transition from the declaration. The call site chooses:
    `route(to:)` pushes and `present(_:as:)` presents.
@@ -220,7 +220,7 @@ final class TodosCoordinator: @MainActor FlowCoordinatable {
 
     @Route func todos() -> some View { TodosScreen() }
     @Route func todo(id: UUID) -> some View { TodoScreen(id: id) }
-    @Route func createTodo() -> CreateTodoCoordinator { CreateTodoCoordinator() }
+    @Route func createTodo() -> CreateTodoCoordinator { .init() }
 }
 
 struct TodosScreen: View {
@@ -317,7 +317,7 @@ struct CreateTodoScreen: View {
 
 // Scaffolding
 // In TodosCoordinator
-@Route func createTodo() -> CreateTodoCoordinator { CreateTodoCoordinator() }
+@Route func createTodo() -> CreateTodoCoordinator { .init() }
 
 // In TodosScreen
 Button("Add") {
@@ -407,9 +407,9 @@ final class MainCoordinator: @MainActor RootCoordinatable {
         }
     }
 
-    @Route func unauthenticated() -> UnauthenticatedCoordinator { UnauthenticatedCoordinator() }
+    @Route func unauthenticated() -> UnauthenticatedCoordinator { .init() }
     @Route func authenticated(user: User) -> AuthenticatedCoordinator {
-        AuthenticatedCoordinator(user: user)
+        .init(user: user)
     }
 }
 

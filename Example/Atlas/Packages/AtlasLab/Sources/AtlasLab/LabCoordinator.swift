@@ -17,9 +17,9 @@ public final class LabCoordinator: FlowCoordinatable {
     public init(session: (any AtlasSessionActions)?, context: AtlasSessionContext? = nil) { self.session = session; self.context = context }
     @Route func dashboard() -> some View { LabScreen() }
     @Route func step(number: Int) -> some View { LabStepScreen(number: number) }
-    @Route func choice() -> any Coordinatable { ChoiceCoordinator() }
+    @Route func choice() -> ChoiceCoordinator { .init() }
 
-    @Route func planner() -> any Coordinatable { PlannerCoordinator(place: PlaceCatalog.all[0]) }
+    @Route func planner() -> PlannerCoordinator { .init(place: PlaceCatalog.all[0]) }
 
     public func pushStep(_ number: Int) {
         let alreadyPresent = isInStack(.step)

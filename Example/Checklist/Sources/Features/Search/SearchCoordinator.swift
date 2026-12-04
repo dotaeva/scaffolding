@@ -23,7 +23,7 @@ final class SearchCoordinator: @MainActor FlowCoordinatable {
 
     @Route func search() -> some View { makeSearch() }
 
-    @Route func todo(todo: Todo) -> any Coordinatable { makeTodo(todo: todo) }
+    @Route func todo(todo: Todo) -> TodoDetailCoordinator { makeTodo(todo: todo) }
 }
 
 // MARK: - Navigation

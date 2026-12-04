@@ -68,7 +68,11 @@ final class HostedFlow: FlowCoordinatable {
     @Route func home() -> some View { HostedStatefulView(name: "home", appearances: appearances) }
     @Route func detail() -> some View { HostedStatefulView(name: "detail", appearances: appearances) }
     @Route func modal(name: String) -> some View { HostedStatefulView(name: name, appearances: appearances) }
-    @Route func child(_ child: any Coordinatable) -> any Coordinatable { child }
+    // One route per child type: a route names the coordinator it builds.
+    @Route func child(_ child: HostedFlow) -> HostedFlow { child }
+    @Route func customized(_ child: HostedCustomizedFlow) -> HostedCustomizedFlow { child }
+    @Route func tabs(_ child: ReattachTabs) -> ReattachTabs { child }
+    @Route func wrapper(_ child: ReattachRoot) -> ReattachRoot { child }
     @Route func statefulRoot(record: Int) -> some View { HostedRootStateView(record: record, appearances: appearances) }
 }
 
@@ -131,14 +135,14 @@ private struct HostedCoordinatorChrome: View {
 }
 
 @MainActor @Observable @Scaffoldable
-private final class HostedCustomizedFlow: FlowCoordinatable {
+final class HostedCustomizedFlow: FlowCoordinatable {
     var stack = FlowStack<HostedCustomizedFlow>(root: .home)
-    let readings = HostedChromeReadings()
+    fileprivate let readings = HostedChromeReadings()
     @Route func home() -> some View { Text("Home") }
     @Route func detail() -> some View { Text("Detail") }
 }
 
-private extension HostedCustomizedFlow {
+extension HostedCustomizedFlow {
     func customize(_ view: AnyView) -> some View {
         view.overlay { HostedCoordinatorChrome(readings: readings) }
     }
@@ -149,7 +153,7 @@ struct HostedNavigationTests {
     @Test func sharedStackCustomizationReceivesOwnerAndAncestors() async {
         let outer = HostedFlow()
         let child = HostedCustomizedFlow()
-        outer.route(to: .child(child))
+        outer.route(to: .customized(child))
         let host = HostedWindow(outer.view)
         defer { host.close() }
         guard await waitUntil({ !child.readings.owners.isEmpty }, timeout: .seconds(3)) else { return }
@@ -254,7 +258,7 @@ struct HostedNavigationTests {
         let leaf = HostedFlow()
         let tabs = ReattachTabs(ReattachRoot(leaf))
         let outer = HostedFlow()
-        outer.route(to: .child(tabs))
+        outer.route(to: .tabs(tabs))
         outer.activated()
         leaf.route(to: .detail)
         let host = HostedWindow(outer.view)
@@ -267,7 +271,7 @@ struct HostedNavigationTests {
         let leaf = HostedFlow()
         let wrapper = ReattachRoot(leaf).activated()
         let outer = HostedFlow()
-        outer.route(to: .child(wrapper))
+        outer.route(to: .wrapper(wrapper))
         leaf.route(to: .detail)
         let host = HostedWindow(outer.view)
         defer { host.close() }
@@ -275,7 +279,7 @@ struct HostedNavigationTests {
         outer.pop()
         try await Task.sleep(for: .milliseconds(350))
         leaf.appearances.tokens.removeValue(forKey: "detail")
-        outer.present(.child(wrapper))
+        outer.present(.wrapper(wrapper))
         leaf.route(to: .detail)
         guard await waitUntil({ leaf.appearances.tokens["detail"] != nil }, timeout: .seconds(3)) else { return }
         #expect(!leaf.hasLayerNavigationCoordinatable)

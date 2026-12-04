@@ -8,7 +8,7 @@ extension UnauthenticatedCoordinator {
 
     func makeForgotPassword() -> some View { ForgotPasswordScreen() }
 
-    func makeRegistration() -> any Coordinatable {
+    func makeRegistration() -> RegistrationCoordinator {
         RegistrationCoordinator(services: services)
     }
 }

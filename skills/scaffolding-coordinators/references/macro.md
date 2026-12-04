@@ -44,8 +44,7 @@ final class HomeCoordinator: @MainActor TabFlow {
 | Return type | Generates |
 |---|---|
 | `some View` | View destination |
-| `any Coordinatable` | Child-coordinator destination |
-| Concrete coordinator (`LoginCoordinator`) | Typed child-coordinator destination |
+| Concrete coordinator (`LoginCoordinator`) | Child-coordinator destination |
 | `(Child, some View)` | Tab: coordinator + label view |
 | `(some View, some View)` | Tab: content view + label view |
 | `(Child, TabRole)` | Tab: coordinator + role |
@@ -53,28 +52,29 @@ final class HomeCoordinator: @MainActor TabFlow {
 | `(Child, some View, TabRole)` | Tab: coordinator + label + role |
 | `(some View, some View, TabRole)` | Tab: view + label + role |
 
-`Child` is `any Coordinatable` or a concrete coordinator type.
+`Child` is a concrete coordinator type.
 
 ```swift
 // ❌ Not a route — no attribute. No case is generated, whatever it returns.
-func login() -> any Coordinatable { LoginCoordinator() }
+func login() -> LoginCoordinator { LoginCoordinator() }
 
-// ✅ Route, untyped — navigating to it returns Self.
+// ❌ Macro error — a route names the coordinator it builds.
 @Route func login() -> any Coordinatable { LoginCoordinator() }
 
-// ✅ Route, typed — navigating to it returns LoginCoordinator?.
-@Route func login() -> LoginCoordinator { LoginCoordinator() }
+// ✅ Route — navigating to it returns LoginCoordinator?.
+@Route func login() -> LoginCoordinator { .init() }
 ```
 
 Diagnostics:
 
+- `@Route` returning `any Coordinatable`, alone or as a tab tuple's child, is a macro error: "@Route cannot return any Coordinatable; name the concrete coordinator type". The case is still generated, so each such route reports one error rather than one per call site.
 - `@Route` on `Void`, an optional, an array, a closure, or an unlisted tuple is a macro error. Any other named type (`Bool`, `String`) is taken to be a coordinator class and fails to compile in the generated code.
 - A coordinator with no `@Route` that has a function returning `some View`, `any Coordinatable`, or a tab tuple of those is an error naming the missing attribute. Unmarked functions returning a concrete coordinator are not detected. This is what code written for inferred routes hits.
 - If an app type named `Route` shadows the macro, write `@Scaffolding.Route`.
 
-### Typed child routes
+### Child routes are typed
 
-A route that returns a concrete coordinator is typed: every call that
+A child route returns a concrete coordinator, so every call that
 reaches the child returns it with its own type: `route`, `present`, `setRoot`,
 `popToFirst` / `popToLast`, `selectFirstTab` / `selectLastTab`, `appendTab` /
 `insertTab`, `setDetail` / `setContent` / `setSidebar`. The call returns `nil`
@@ -85,11 +85,29 @@ route(to: .login)?.route(to: .signUp)          // LoginCoordinator?
 let (login, token) = present(.login, awaiting: AuthToken.self)
 ```
 
-A typed tab names its child first in the tuple:
+A tab names its child first in the tuple:
 `@Route func home() -> (HomeCoordinator, some View)`. Routes inside
-`#if` or marked `@available` are still routes but keep the untyped call, as do
-calls that rely on a default argument. Prefer typed routes for any child that
-other code chains into.
+`#if` or marked `@available` are still routes but keep the untyped call and
+return `Self`, as do calls that rely on a default argument.
+
+One route builds one coordinator type. When the child varies (a tab shell on
+iPhone, a split shell on iPad), declare one route per coordinator and choose
+the route at the call site:
+
+```swift
+@Route func tabs() -> MainTabCoordinator { .init() }
+@Route func split() -> MainSplitCoordinator { .init() }
+
+func showShell() {
+    switch layout {
+    case .tabs: setRoot(.tabs)
+    case .split: setRoot(.split)
+    }
+}
+```
+
+A route that hosts a coordinator passed in takes the concrete type as its
+parameter, again one route per type.
 
 Tuple shapes and `TabRole` are only meaningful on a `TabCoordinatable`; using them on any non-tab coordinator (flow, root, split) emits a compiler **warning** (the extra tuple members are ignored).
 
@@ -99,8 +117,8 @@ Argument labels and **default values** are preserved (internal parameter names a
 
 ```swift
 @Route func detail(item: Item, editable: Bool = false) -> some View { ... }
-@Route func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> any Coordinatable {
-    LoginCoordinator(onComplete: onComplete)
+@Route func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> LoginCoordinator {
+    .init(onComplete: onComplete)
 }
 
 // route(to: .detail(item: x))                    // default applies
@@ -142,7 +160,7 @@ An unmarked function is never a route, in the class body or in an extension:
 ```swift
 func customize(_ view: AnyView) -> some View { view.toolbar { /* shared toolbar */ } }
 func emptyState(message: String) -> some View { ... }
-func makeDebugCoordinator() -> any Coordinatable { ... }
+func makeDebugCoordinator() -> DebugCoordinator { ... }
 ```
 
 There is no exclusion attribute; `@ScaffoldingIgnored` has been removed. Never put `@Route` on `customize(_:)`.
@@ -159,11 +177,15 @@ There is no exclusion attribute; `@ScaffoldingIgnored` has been removed. Never p
 
 - Route functions stay declarative — construct the view/child coordinator, nothing else. Put imperative navigation in plain `Void` helpers (`func openSettings() { present(.settings) }`).
 - One route function per screen or sub-flow; don't multiplex with parameters that change the returned view's whole identity.
-- Views return `some View`; child coordinators return their concrete type, or `any Coordinatable` when one route builds different coordinators.
+- Views return `some View`; child coordinators return their concrete type. A route never returns `any Coordinatable`.
 
 ## Access, conditions, and diagnostics
 
-Generated members preserve `public` and `package` access. Class-body `#if`,
+Generated members preserve `public` and `package` access. A child route's
+typed call is as visible as its route function, never wider than the
+coordinator: in a `public` coordinator, mark a route `public` to chain into it
+from another module, and leave it internal to build an internal coordinator.
+The child class must be at least as visible as the route function. Class-body `#if`,
 `#elseif`, and `#else` routes retain their conditions, including nested blocks;
 mutually exclusive branches can share a route name. OS-introduction `@available`
 annotations guard factories at runtime; `Destinations.isAvailable` permits

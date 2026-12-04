@@ -15,7 +15,7 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 
     @Route func home() -> some View { HomeView() }
     @Route func detail(id: Int) -> some View { DetailView(id: id) }
-    @Route func settings() -> any Coordinatable { SettingsCoordinator() }
+    @Route func settings() -> SettingsCoordinator { .init() }
 }
 ```
 
@@ -35,7 +35,7 @@ intent is to close a modal.
 
 ## Host a child flow
 
-Return `any Coordinatable` from a route. How you open it decides the stack:
+Return the child coordinator from a route. How you open it decides the stack:
 
 | Call | Child's stack |
 |---|---|
@@ -44,7 +44,7 @@ Return `any Coordinatable` from a route. How you open it decides the stack:
 
 Inside the child, `pop()` walks its own entries and `dismissCoordinator()`
 removes the whole child. Declare the route with a concrete return type, and `route(to: .settings)` hands the child back; see
-<doc:DefiningRoutes#Type-a-child-route>.
+<doc:DefiningRoutes#Return-the-child-a-route-builds>.
 
 ## Start deeper than the root
 
@@ -89,7 +89,7 @@ after a pop, a back gesture, or restoration.
 
 | Intent | Method |
 |---|---|
-| Push | `route(to:policy:)`, which returns the child for a typed route, plus `awaiting:` |
+| Push | `route(to:policy:)`, which returns the child of a child route, plus `awaiting:` |
 | Pop | `pop()`, `pop(_:)`, `popToRoot()`, `popToFirst(_:)`, `popToLast(_:)` |
 | Replace the root | `setRoot(_:animation:)` |
 | Present | `present(_:as:policy:)`; see <doc:ModalsAndResults> |

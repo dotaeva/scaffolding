@@ -155,7 +155,7 @@ Button("Change limit") { Task { await coordinator.changeLimit() } }
 
 ## Configure the child, then await
 
-A typed route returns its child immediately. Bind `awaiting:`
+A child route returns its coordinator immediately. Bind `awaiting:`
 to a tuple to configure the child before waiting. This runs inside an async
 coordinator action:
 
@@ -189,8 +189,8 @@ destructure to get the tuple.
 it closes, pass a closure as a route parameter:
 
 ```swift
-@Route func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> any Coordinatable {
-    LoginCoordinator(onComplete: onComplete)
+@Route func login(onComplete: @escaping @MainActor (AuthToken) -> Void) -> LoginCoordinator {
+    .init(onComplete: onComplete)
 }
 
 func startLogin() {
@@ -205,9 +205,9 @@ A closure parameter makes the route non-`Codable`, so it cannot be restored.
 | Intent | Method |
 |---|---|
 | Present | ``Coordinatable/present(_:as:policy:)`` |
-| Present and use the child | `present(_:as:policy:)` on a typed route |
+| Present and use the child | `present(_:as:policy:)` on a child route |
 | Present and await a result | ``Coordinatable/present(_:as:policy:awaiting:)`` |
-| Both | `present(_:as:policy:awaiting:)` bound to a tuple, on a typed route |
+| Both | `present(_:as:policy:awaiting:)` bound to a tuple, on a child route |
 | Close | `dismissPresentedModal()`, `dismissModal()`, `cancelPendingModals()`, `dismissAllModals()`, `dismissCoordinator()` |
 | Return a value | `dismissCoordinator(returning:)`, `destination.dismiss(returning:)` |
 | Inspect | `isPresentingModal`, `pendingModalCount` |

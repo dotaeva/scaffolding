@@ -47,11 +47,11 @@ final class MainSplitCoordinator: @MainActor SplitCoordinatable {
 
     @Route func noSelection() -> some View { makeNoSelection() }
 
-    @Route func detail(todo: Todo) -> any Coordinatable { makeDetail(todo: todo) }
+    @Route func detail(todo: Todo) -> TodoDetailCoordinator { makeDetail(todo: todo) }
 
-    @Route func playground() -> any Coordinatable { makePlayground() }
+    @Route func playground() -> PlaygroundCoordinator { makePlayground() }
 
-    @Route func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
+    @Route func newTodo(source: TaskSource) -> NewTodoCoordinator { makeNewTodo(source: source) }
 
-    @Route func settings() -> any Coordinatable { makeSettings() }
+    @Route func settings() -> SettingsCoordinator { makeSettings() }
 }

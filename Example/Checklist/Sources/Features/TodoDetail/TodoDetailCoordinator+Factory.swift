@@ -18,7 +18,7 @@ extension TodoDetailCoordinator {
     }
 
     /// Modal sub-flow returning the chosen tags.
-    func makeTagPicker(selected: [String]) -> any Coordinatable {
+    func makeTagPicker(selected: [String]) -> TagPickerCoordinator {
         TagPickerCoordinator(selected: selected, tags: store.tags)
     }
 }

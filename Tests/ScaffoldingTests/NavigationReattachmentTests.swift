@@ -6,26 +6,33 @@ import ScaffoldingTesting
 @MainActor @Observable @Scaffoldable
 final class ReattachFlow: FlowCoordinatable {
     var stack: FlowStack<ReattachFlow>
-    init(root child: (any Coordinatable)? = nil) {
+    init(root child: ReattachFlow? = nil) {
         stack = FlowStack(root: child.map { .child($0) } ?? .screen(0))
     }
     @Route func screen(_ id: Int) -> some View { Text("\(id)") }
-    @Route func child(_ value: any Coordinatable) -> any Coordinatable { value }
+    // One route per child type: a route names the coordinator it builds.
+    @Route func child(_ value: ReattachFlow) -> ReattachFlow { value }
+    @Route func wrapper(_ value: ReattachRoot) -> ReattachRoot { value }
+    @Route func tabs(_ value: ReattachTabs) -> ReattachTabs { value }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ReattachRoot: RootCoordinatable {
     var root: Root<ReattachRoot>
-    init(_ value: any Coordinatable) { root = Root(root: .child(value)) }
-    @Route func child(_ value: any Coordinatable) -> any Coordinatable { value }
+    init(_ value: ReattachFlow) { root = Root(root: .child(value)) }
+    init(_ value: HostedFlow) { root = Root(root: .hosted(value)) }
+    @Route func child(_ value: ReattachFlow) -> ReattachFlow { value }
+    @Route func hosted(_ value: HostedFlow) -> HostedFlow { value }
     @Route func empty() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable
 final class ReattachTabs: TabCoordinatable {
     var tabItems: TabItems<ReattachTabs>
-    init(_ value: any Coordinatable) { tabItems = TabItems(tabs: [.child(value)]) }
-    @Route func child(_ value: any Coordinatable) -> (any Coordinatable, some View) { (value, Text("Tab")) }
+    init(_ value: ReattachFlow) { tabItems = TabItems(tabs: [.child(value)]) }
+    init(_ value: ReattachRoot) { tabItems = TabItems(tabs: [.wrapper(value)]) }
+    @Route func child(_ value: ReattachFlow) -> (ReattachFlow, some View) { (value, Text("Tab")) }
+    @Route func wrapper(_ value: ReattachRoot) -> (ReattachRoot, some View) { (value, Text("Tab")) }
     @Route func empty() -> some View { EmptyView() }
 }
 
@@ -35,7 +42,7 @@ struct NavigationReattachmentTests {
         let leaf = ReattachFlow()
         let wrapper = ReattachRoot(leaf)
         let outer = ReattachFlow()
-        outer.route(to: .child(wrapper))
+        outer.route(to: .wrapper(wrapper))
         outer.activated()
         leaf.route(to: .screen(1))
         #expect(leaf.hasLayerNavigationCoordinatable)
@@ -46,7 +53,7 @@ struct NavigationReattachmentTests {
         let leaf = ReattachFlow()
         let tabs = ReattachTabs(leaf)
         let outer = ReattachFlow()
-        outer.route(to: .child(tabs))
+        outer.route(to: .tabs(tabs))
         outer.activated()
         leaf.route(to: .screen(1))
         leaf.present(.screen(2))
@@ -71,7 +78,7 @@ struct NavigationReattachmentTests {
         let wrapper = ReattachRoot(leaf)
         let tabs = ReattachTabs(wrapper)
         let outer = ReattachFlow()
-        outer.route(to: .child(tabs))
+        outer.route(to: .tabs(tabs))
         outer.activated()
         leaf.route(to: .screen(1))
         #expect(leaf.hasLayerNavigationCoordinatable)
@@ -84,7 +91,7 @@ struct NavigationReattachmentTests {
         let leaf = ReattachFlow()
         let wrapper = ReattachRoot(leaf).activated()
         let outer = ReattachFlow()
-        outer.route(to: .child(wrapper))
+        outer.route(to: .wrapper(wrapper))
         leaf.route(to: .screen(1))
         #expect(leaf.hasLayerNavigationCoordinatable)
         #expect(outer.bindingStack(for: .push).wrappedValue.count == 2)
@@ -94,10 +101,10 @@ struct NavigationReattachmentTests {
         let leaf = ReattachFlow()
         let wrapper = ReattachRoot(leaf)
         let outer = ReattachFlow()
-        outer.route(to: .child(wrapper))
+        outer.route(to: .wrapper(wrapper))
         outer.activated()
         outer.pop()
-        outer.present(.child(wrapper))
+        outer.present(.wrapper(wrapper))
         #expect(!wrapper.hasLayerNavigationCoordinatable)
         #expect(!leaf.hasLayerNavigationCoordinatable)
     }

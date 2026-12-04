@@ -28,7 +28,7 @@ final class TodoDetailCoordinator: @MainActor FlowCoordinatable {
 
     @Route func notes(todo: Todo) -> some View { makeNotes(todo: todo) }
 
-    @Route func tagPicker(selected: [String]) -> any Coordinatable { makeTagPicker(selected: selected) }
+    @Route func tagPicker(selected: [String]) -> TagPickerCoordinator { makeTagPicker(selected: selected) }
 }
 
 // MARK: - Navigation

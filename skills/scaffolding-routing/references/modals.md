@@ -79,5 +79,5 @@ Native `@Environment(\.dismiss)` continues to work.
 
 The plain and awaiting presentation overloads are part of `Coordinatable`;
 the typed and tuple forms are generated on each coordinator that declares
-typed routes. Use `awaiting:` for a value or nil; on a typed route, bind it to
+child routes. Use `awaiting:` for a value or nil; on a child route, bind it to
 a tuple for immediate child access.

@@ -33,7 +33,7 @@ final class MainCoordinator: @MainActor RootCoordinatable {
         // Launching straight into the authenticated tree when a session
         // was restored, exactly like the Stinsen demo's init.
         self.root = Root<MainCoordinator>(
-            root: auth.currentUser.map { .authenticated(user: $0) } ?? .unauthenticated
+            root: auth.currentUser.map { Self.shell(for: $0, layout: layout) } ?? .unauthenticated
         )
         setTransitionAnimation(.smooth(duration: 0.3))
     }
@@ -44,7 +44,10 @@ final class MainCoordinator: @MainActor RootCoordinatable {
     // the class body — @Scaffoldable scans only the class declaration, so
     // a route moved to an extension generates no case.
 
-    @Route func unauthenticated() -> any Coordinatable { makeUnauthenticated() }
+    @Route func unauthenticated() -> UnauthenticatedCoordinator { makeUnauthenticated() }
 
-    @Route func authenticated(user: User) -> any Coordinatable { makeAuthenticated(user: user) }
+    // One route per shell: a route names the coordinator it builds.
+    @Route func authenticated(user: User) -> AuthenticatedCoordinator { makeAuthenticated(user: user) }
+
+    @Route func authenticatedSplit(user: User) -> AuthenticatedSplitCoordinator { makeAuthenticatedSplit(user: user) }
 }

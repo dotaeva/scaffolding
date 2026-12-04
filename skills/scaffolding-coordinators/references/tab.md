@@ -30,8 +30,7 @@ TabItems<MainTabCoordinator>(
 
 | Return type | Meaning |
 |---|---|
-| `(HomeCoordinator, some View)` | Typed tab: child coordinator + label view (the common case); `selectFirstTab(.home)` returns `HomeCoordinator?` |
-| `(any Coordinatable, some View)` | Untyped child coordinator + label view |
+| `(HomeCoordinator, some View)` | Child coordinator + label view (the common case); `selectFirstTab(.home)` returns `HomeCoordinator?` |
 | `(some View, some View)` | Content view + label view — view-only tab, no coordinator |
 | `(Child, TabRole)` / `(some View, TabRole)` | Role instead of a label (e.g. `.search`) |
 | `(Child, some View, TabRole)` / `(some View, some View, TabRole)` | Label **and** role |
@@ -47,9 +46,9 @@ tabCoordinator.select(index: 0)          // zero-based
 tabCoordinator.select(id: uuid)          // by tab UUID
 ```
 
-`Child` is a concrete coordinator type or `any Coordinatable`.
+`Child` is a concrete coordinator type; `any Coordinatable` is a macro error.
 
-All return `self` for chaining. On a typed tab, `selectFirstTab` / `selectLastTab` return the tab's child coordinator instead; `select(index:expecting:)` and `select(id:expecting:)` take the type explicitly.
+All return `self` for chaining. On a coordinator tab, `selectFirstTab` / `selectLastTab` return the tab's child coordinator instead; `select(index:expecting:)` and `select(id:expecting:)` take the type explicitly.
 
 Read `selectedTabDestination` and `selectedTabIndex` for selection queries. They
 resolve initial tabs before first render. Metadata updates preserve tab content
@@ -120,7 +119,7 @@ tabCoordinator.setTabBarVisibility(.hidden)   // .automatic / .visible / .hidden
 To replace the system tab bar with your own UI, stay on `TabCoordinatable` — don't hand-roll tab state in a view. Three pieces:
 
 1. **Hide the native bar** — `TabItems(tabs:, visibility: .hidden)` (or `setTabBarVisibility(.hidden)` later).
-2. **Omit the label views.** The `some View` label in the tab tuple only feeds the native tab bar. With a custom bar, tab routes can return plain `any Coordinatable` (or `some View` for a view-only tab) instead of `(any Coordinatable, some View)`. Both are valid `@Route` returns; the tab simply has no native label.
+2. **Omit the label views.** The `some View` label in the tab tuple only feeds the native tab bar. With a custom bar, tab routes can return the child coordinator alone (or `some View` for a view-only tab) instead of `(HomeCoordinator, some View)`. Both are valid `@Route` returns; the tab simply has no native label.
 3. **Build the bar from the macro-generated values.** The bar is an ordinary view: it reads the coordinator from `@Environment`, renders a button per `Destinations.Meta` case, selects via `selectFirstTab(_:)`, and derives selected state from `selectedTabDestination`. Badges come from `badge(for:)`, accessibility identifiers from `tabAccessibilityIdentifier(for:)` (apply with `.accessibilityIdentifier` on the button). Attach it in `customize(_:)`, which wraps the whole `TabView`.
 
 ```swift
@@ -132,8 +131,8 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
     )
 
     // No native bar → no label views. Plain returns still generate the cases.
-    @Route func home()    -> any Coordinatable { HomeCoordinator() }
-    @Route func profile() -> any Coordinatable { ProfileCoordinator() }
+    @Route func home()    -> HomeCoordinator { .init() }
+    @Route func profile() -> ProfileCoordinator { .init() }
 
     func customize(_ view: AnyView) -> some View {
         view.safeAreaInset(edge: .bottom) { CustomTabBar() }

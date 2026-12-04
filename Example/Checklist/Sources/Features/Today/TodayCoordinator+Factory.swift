@@ -19,7 +19,7 @@ extension TodayCoordinator {
     }
 
     /// Modal sub-flow that hands back the task it created.
-    func makeNewTodo(source: TaskSource) -> any Coordinatable {
+    func makeNewTodo(source: TaskSource) -> NewTodoCoordinator {
         NewTodoCoordinator(source: source, store: store)
     }
 

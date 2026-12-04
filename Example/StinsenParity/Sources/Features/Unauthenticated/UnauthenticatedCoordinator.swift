@@ -37,5 +37,5 @@ final class UnauthenticatedCoordinator: @MainActor FlowCoordinatable {
 
     /// A child *coordinator*, so registration owns its own two-step stack
     /// and hands a `User` back when it finishes.
-    @Route func registration() -> any Coordinatable { makeRegistration() }
+    @Route func registration() -> RegistrationCoordinator { makeRegistration() }
 }

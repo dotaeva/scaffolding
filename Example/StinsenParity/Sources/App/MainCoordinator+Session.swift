@@ -10,7 +10,7 @@ extension MainCoordinator {
     /// nothing observes anyone else's state.
     func signIn(_ user: User) {
         auth.signIn(user)
-        setRoot(.authenticated(user: user))
+        setRoot(Self.shell(for: user, layout: layout))
         toasts.show("Signed in as \(user.username)", symbol: "person.crop.circle.badge.checkmark")
     }
 

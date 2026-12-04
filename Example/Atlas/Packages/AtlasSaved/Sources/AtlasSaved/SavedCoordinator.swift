@@ -18,8 +18,8 @@ public final class SavedCoordinator: FlowCoordinatable {
         self.store = store; self.selection = selection; self.session = session
     }
     @Route func saved() -> some View { SavedScreen() }
-    @Route func place(id: String) -> any Coordinatable { PlaceCoordinator(placeID: id, store: store, session: session) }
-    @Route func journey(id: UUID) -> any Coordinatable { JourneyCoordinator(journeyID: id, store: store, session: session) }
+    @Route func place(id: String) -> PlaceCoordinator { .init(placeID: id, store: store, session: session) }
+    @Route func journey(id: UUID) -> JourneyCoordinator { .init(journeyID: id, store: store, session: session) }
 }
 
 extension SavedCoordinator {

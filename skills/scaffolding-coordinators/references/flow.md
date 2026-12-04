@@ -9,7 +9,7 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 
     @Route func home()             -> some View         { HomeView() }
     @Route func detail(item: Item) -> some View         { DetailView(item: item) }
-    @Route func settings()         -> any Coordinatable { SettingsCoordinator() }
+    @Route func settings()         -> SettingsCoordinator { .init() }
 
     // Unmarked functions are never routes.
     func openDetail(_ item: Item) { route(to: .detail(item: item)) }

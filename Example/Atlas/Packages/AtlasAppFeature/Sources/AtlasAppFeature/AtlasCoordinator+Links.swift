@@ -26,9 +26,9 @@ extension AtlasCoordinator {
         session.dismissMessage()
         switch layout {
         case .tabs:
-            resolveWorkspace(TabShellCoordinator.self)?.openJourney(id)
+            resolveTabShell()?.openJourney(id)
         case .split:
-            guard let split = resolveWorkspace(SplitShellCoordinator.self) else { return }
+            guard let split = resolveSplitShell() else { return }
             split.selectSection(.saved)
             split.openJourney(id)
         }
@@ -42,12 +42,12 @@ extension AtlasCoordinator {
         case let .place(id, highlights):
             switch layout {
             case .tabs:
-                let explore = resolveWorkspace(TabShellCoordinator.self)?.selectFirstTab(.discover)
+                let explore = resolveTabShell()?.selectFirstTab(.discover)
                 explore?.popToRoot()
                 let place = explore?.route(to: .place(id: id))
                 if highlights { place?.showHighlights() }
             case .split:
-                guard let split = resolveWorkspace(SplitShellCoordinator.self) else { return }
+                guard let split = resolveSplitShell() else { return }
                 split.selectSection(.discover)
                 let place = split.setDetail(.place(id: id))
                 if highlights { place?.showHighlights() }
@@ -60,12 +60,13 @@ extension AtlasCoordinator {
     /// Welcome. Replacing a split view during window startup also replaces
     /// the native toolbar host while it is being installed.
     ///
-    /// `.workspace(layout:)` builds either shell, so it cannot be a typed
-    /// route; the shell is read back from the hierarchy instead.
-    private func resolveWorkspace<T: Coordinatable>(_ type: T.Type) -> T? {
-        if let current = currentRoot as? T { return current }
-        setRoot(.workspace(layout: layout))
-        return currentRoot as? T
+    /// Each shell is a typed route, so `setRoot` returns the one it built.
+    private func resolveTabShell() -> TabShellCoordinator? {
+        (currentRoot as? TabShellCoordinator) ?? setRoot(.tabWorkspace)
+    }
+
+    private func resolveSplitShell() -> SplitShellCoordinator? {
+        (currentRoot as? SplitShellCoordinator) ?? setRoot(.splitWorkspace)
     }
 
     private var currentRoot: (any Coordinatable)? {

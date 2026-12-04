@@ -64,7 +64,7 @@ Prefer typed assertions over matching debug strings:
                                 as: .column(.detail)))
 ```
 
-Use the child a typed route call returns when the test performs navigation. Use `descendant(ofType:)`
+Use the child a child route call returns when the test performs navigation. Use `descendant(ofType:)`
 or `descendants(ofType:)` to find children that the code under test created.
 Those helpers never materialize children. Do not add stored child references
 to production coordinators just to make tests easier.

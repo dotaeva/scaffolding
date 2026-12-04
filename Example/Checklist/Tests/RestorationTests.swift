@@ -23,7 +23,7 @@ struct RestorationTests {
         let restored = AppCoordinator(layout: .tabs).activated()
         try restored.restoreNavigationState(from: data, mode: .replay)
 
-        #expect(restored.isRoot(.main))
+        #expect(restored.isRoot(.tabs))
         #expect(restored.hierarchyContains(MainTabCoordinator.self, .search, as: .tab(index: 2, isSelected: true)))
         #expect(restored.hierarchyContains(ListsCoordinator.self, .tasks, as: .push))
         #expect(restored.hierarchyContains(ListsCoordinator.self, .todo, as: .push))

@@ -227,12 +227,19 @@ public struct ScaffoldableMacro: MemberMacro {
 
             var returnTypeInfo = parseReturnType(function.signature.returnClause?.type)
             var childType: String?
+            // An erased child cannot be handed back with its type. The case
+            // is still generated, so each such route reports this one error
+            // instead of a missing case at every call site as well.
+            if returnTypeInfo.hasCoordinatorChild, let type = function.signature.returnClause?.type {
+                let erased = type.as(TupleTypeSyntax.self)?.elements.first?.type ?? type
+                context.diagnose(Diagnostic(node: erased, message: ScaffoldingMacroWarning.erasedChildCoordinator))
+            }
             if !isRouteType(returnTypeInfo) {
                 // A macro sees syntax, not conformances: any other concrete
                 // return type is taken to be a child coordinator.
                 guard let type = function.signature.returnClause?.type, let typed = typedChild(of: type) else {
                     context.diagnose(Diagnostic(node: function, message: ScaffoldingMacroWarning(
-                        message: "@Route requires a route return type: some View, any Coordinatable, a concrete coordinator class such as SettingsCoordinator, or a tab tuple such as (SettingsCoordinator, some View).",
+                        message: "@Route requires a route return type: some View, a concrete coordinator class such as SettingsCoordinator, or a tab tuple such as (SettingsCoordinator, some View).",
                         severity: .error
                     )))
                     continue
@@ -673,6 +680,11 @@ public struct ScaffoldableMacro: MemberMacro {
     ///
     /// Routes inside `#if` or with `@available` keep their enum case but get no
     /// typed token, and tokens take no default arguments.
+    ///
+    /// A token names the child type, so it is only as visible as its route
+    /// function: an internal route of a public coordinator may build an
+    /// internal coordinator, and a route chained into from another module is
+    /// declared `public`.
     private static func generateTypedRouteMembers(
         for functions: [TrackedFunction],
         coordinatableType: CoordinatableType,
@@ -686,6 +698,7 @@ public struct ScaffoldableMacro: MemberMacro {
         let tokens = typed.map { function -> String in
             let child = function.childType!
             let documentation = generateDocumentationTrivia(for: function).description
+            let accessModifier = function.tokenAccessModifier(within: accessModifier)
             guard !function.parameters.isEmpty else {
                 return "\(documentation)\(accessModifier)static var \(function.name): ChildRoute<\(child)> { .init(destination: .\(function.name)) }"
             }
@@ -717,7 +730,7 @@ public struct ScaffoldableMacro: MemberMacro {
         let usesMeta = coordinatableType == .flow || coordinatableType == .tab
         if usesMeta {
             let metaTokens = typed.map {
-                "\(accessModifier)static var \($0.name): ChildRouteMeta<\($0.childType!)> { .init(meta: .\($0.name)) }"
+                "\($0.tokenAccessModifier(within: accessModifier))static var \($0.name): ChildRouteMeta<\($0.childType!)> { .init(meta: .\($0.name)) }"
             }.joined(separator: "\n")
             members.append(DeclSyntax(stringLiteral: """
                 /// The case of a route that builds a `__Child` coordinator, without its payload.
@@ -856,7 +869,7 @@ enum ReturnTypeInfo {
     case anyCoordinatable
     /// A concrete coordinator type returned by a route (a typed route).
     case concreteChild
-    case coordinatableViewTuple      // (Child, some View); Child is any Coordinatable or a concrete type
+    case coordinatableViewTuple      // (Child, some View); Child is a concrete coordinator type
     case viewViewTuple               // (some View, some View)
     case viewTabRoleTuple            // (some View, TabRole)
     case coordinatableTabRoleTuple   // (Child, TabRole)
@@ -885,6 +898,19 @@ enum ReturnTypeInfo {
         }
     }
 
+    /// Whether the route builds a child coordinator. Straight from
+    /// `parseReturnType` this means the child is written `any Coordinatable`;
+    /// a concrete child is recognized afterwards by `typedChild(of:)`.
+    var hasCoordinatorChild: Bool {
+        switch self {
+        case .anyCoordinatable, .concreteChild, .coordinatableViewTuple,
+             .coordinatableTabRoleTuple, .coordinatableViewTabRoleTuple:
+            return true
+        default:
+            return false
+        }
+    }
+
     var hasTabRole: Bool {
         switch self {
         case .viewTabRoleTuple, .coordinatableTabRoleTuple,
@@ -901,7 +927,7 @@ struct TrackedFunction {
     let parameters: [Parameter]
     let returnType: ReturnTypeInfo
     /// The concrete child a typed route names — the return type, or the first
-    /// element of a tab tuple — or `nil` for a view or `any Coordinatable` route.
+    /// element of a tab tuple — or `nil` for a view route.
     let childType: String?
     let originalFunction: FunctionDeclSyntax
     let branches: [ConditionalBranch]
@@ -938,6 +964,18 @@ extension TrackedFunction {
         branches.reversed().reduce(source) { body, branch in
             branch.directives.joined(separator: "\n") + "\n" + body + "\n#endif"
         }
+    }
+
+    /// The access of this route's typed token: the route function's own
+    /// access, never wider than the coordinator's.
+    func tokenAccessModifier(within coordinatorAccess: String) -> String {
+        let levels = ["private ", "fileprivate ", "", "package ", "public "]
+        let declared = originalFunction.modifiers.map(\.name.text)
+        let own = declared.contains("public") || declared.contains("open") ? "public "
+            : declared.contains("package") ? "package "
+            : declared.contains("fileprivate") ? "fileprivate "
+            : declared.contains("private") ? "private " : ""
+        return levels[min(levels.firstIndex(of: own)!, levels.firstIndex(of: coordinatorAccess) ?? 2)]
     }
 
     private var availability: [AttributeSyntax] {
@@ -1163,6 +1201,11 @@ struct ScaffoldingMacroWarning: DiagnosticMessage {
         severity: .warning
     )
     
+    static let erasedChildCoordinator = ScaffoldingMacroWarning(
+        message: "@Route cannot return any Coordinatable; name the concrete coordinator type, such as SettingsCoordinator, so navigating to this route returns it.",
+        severity: .error
+    )
+
     static let tabRoleIgnoredInNonTabCoordinatable = ScaffoldingMacroWarning(
         message: "TabRole will be ignored in non-TabCoordinatable classes",
         severity: .warning

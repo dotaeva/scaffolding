@@ -31,9 +31,8 @@ screens internal; see <doc:ModularApps>.
 marked `@Route` into a `Destinations` case.
 Parameters become associated values.
 
-- Return the concrete coordinator, such as `LoginCoordinator`, for a child you
-  chain into, or `any Coordinatable` when one route builds different
-  coordinators. An unmarked function is never a route.
+- Return the concrete coordinator, such as `LoginCoordinator`, for a child
+  flow; `any Coordinatable` is an error. An unmarked function is never a route.
 - Functions in extensions are never routes. Put actions, deep links, and
   `customize(_:)` there.
 - Keep factories free of side effects; navigate from actions.
@@ -173,12 +172,12 @@ labels:
 | The child now | A concrete return type on the route | `PickerCoordinator?` |
 | A result later | `awaiting: Item.self` + `await` | `Item?` |
 | Dismissal only | `awaiting: Void.self` + `await` | `Void?` |
-| Both | `awaiting:` bound to a tuple, on a typed route | `(coordinator, result)`; only `await result()` suspends |
+| Both | `awaiting:` bound to a tuple, on a child route | `(coordinator, result)`; only `await result()` suspends |
 
 - A swipe, a plain dismissal, or a type mismatch makes `awaiting:` return
   `nil`. Cancelling the waiting task returns `nil` and leaves the UI in place.
-- A typed route returns `nil` only when the request is skipped. A route
-  declared `any Coordinatable` or `some View` returns `Self` instead.
+- A child route returns `nil` only when the request is skipped. A view route
+  returns `Self` instead.
 - Never store child references. Take them from the call that navigates.
 
 ## Know the surprising semantics

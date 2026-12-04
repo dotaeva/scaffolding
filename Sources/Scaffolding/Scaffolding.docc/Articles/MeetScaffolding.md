@@ -87,7 +87,7 @@ A route can return a coordinator instead of a view. Add this route to
 `LibraryCoordinator`'s class body:
 
 ```swift
-@Route func settings() -> any Coordinatable { SettingsCoordinator() }
+@Route func settings() -> SettingsCoordinator { .init() }
 ```
 
 Then define the child:

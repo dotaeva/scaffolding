@@ -40,8 +40,8 @@ a feature needs separate navigation logic:
 }
 
 // Correct: the framework composes the child at the coordinator boundary.
-@Route func detail(item: Item) -> any Coordinatable {
-    DetailCoordinator(item: item)
+@Route func detail(item: Item) -> DetailCoordinator {
+    .init(item: item)
 }
 ```
 
@@ -94,7 +94,7 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 
     @Route func home() -> some View { HomeView() }
     @Route func detail(id: Int) -> some View { DetailView(id: id) }
-    @Route func settings() -> any Coordinatable { SettingsCoordinator() }
+    @Route func settings() -> SettingsCoordinator { .init() }
 }
 
 extension HomeCoordinator {
@@ -118,46 +118,60 @@ are never routes, wherever they live.
 | `@Route` return type | Meaning |
 |---|---|
 | `some View` | View destination |
-| `any Coordinatable` | Child coordinator |
-| A concrete coordinator, such as `SettingsCoordinator` | Typed child coordinator |
+| A concrete coordinator, such as `SettingsCoordinator` | Child coordinator |
 | `(Child, some View)` | Tab child and label |
 | `(some View, some View)` | Tab view and label |
 | `(Child, TabRole)` or `(some View, TabRole)` | Tab content and role |
 | `(Child, some View, TabRole)` | Tab child, label, and role |
 | `(some View, some View, TabRole)` | Tab view, label, and role |
 
-`Child` is `any Coordinatable` or a concrete coordinator type. `@Route` on any
-other return type, or on `customize(_:)`, does not compile. A coordinator with
-no `@Route` that has a function returning a view, `any Coordinatable`, or a
-tab tuple is an error too; that is what code
+`Child` is a concrete coordinator type. `@Route` on any other return type, or
+on `customize(_:)`, does not compile. That includes `any Coordinatable`, alone
+or as a tab tuple's child: name the coordinator the route builds. A
+coordinator with no `@Route` that has a function returning a view,
+`any Coordinatable`, or a tab tuple is an error too; that is what code
 written for inferred routes reports. There is no `@ScaffoldingIgnored` and no
 `@ScaffoldingRoute`. If an app type named `Route` shadows the macro, write
 `@Scaffolding.Route`.
 
-### Typed child routes
+### Child routes are typed
 
-Return the concrete coordinator instead of `any Coordinatable`. Navigating to
-the route then returns that coordinator's type, so a chain needs no cast and
-no type argument:
+A child route returns the concrete coordinator it builds. The return type
+already names it, so build it with `.init(...)`. Navigating to the route
+returns that coordinator's type, so a chain needs no cast and no type argument:
 
 ```swift
-@Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+@Route func settings() -> SettingsCoordinator { .init() }
 
 route(to: .settings)?.route(to: .account)     // SettingsCoordinator?
 ```
 
-A typed tab names its child as the first tuple element:
+A tab names its child as the first tuple element:
 `@Route func home() -> (HomeCoordinator, some View)`. Every call that reaches a child
 has the typed form: `route`, `present`, `setRoot`, `popToFirst` / `popToLast`,
 `selectFirstTab` / `selectLastTab`, `appendTab` / `insertTab`, and
 `setDetail` / `setContent` / `setSidebar`. It returns `nil` when the request is
 skipped (`.distinct`, unavailable route) or nothing matches (a case not in the
-stack, a missing tab). A route returning `any Coordinatable`
-or a view still navigates but returns `Self`. Prefer typed routes for any child
-you chain into; keep `any Coordinatable` when one route builds different
-coordinators. Routes inside `#if` or marked `@available` keep the untyped
-call. There is no `expecting:` argument on route-based calls; only
-`select(index:expecting:)` and `select(id:expecting:)` take one.
+stack, a missing tab). A view route still navigates but returns `Self`, and so
+does a child route inside `#if` or marked `@available`. There is no
+`expecting:` argument on route-based calls; only `select(index:expecting:)`
+and `select(id:expecting:)` take one.
+
+One route builds one coordinator type. When the child varies, such as a tab
+shell on iPhone and a split shell on iPad, declare one route per coordinator
+and choose the route at the call site:
+
+```swift
+@Route func tabs() -> MainTabCoordinator { .init() }
+@Route func split() -> MainSplitCoordinator { .init() }
+
+func showShell() {
+    switch layout {
+    case .tabs: setRoot(.tabs)
+    case .split: setRoot(.split)
+    }
+}
+```
 
 Route factories must be synchronous, nonthrowing instance methods with unique
 names and storable parameter types. Generic/opaque, variadic, and `inout`
@@ -198,7 +212,7 @@ hosted as a pushed or modal child can dismiss its enclosing branch.
 Each independent tab usually returns a flow and a label:
 
 ```swift
-@Route func home() -> (any Coordinatable, some View) {
+@Route func home() -> (HomeCoordinator, some View) {
     (HomeCoordinator(), Label("Home", systemImage: "house"))
 }
 ```
@@ -217,7 +231,7 @@ Programmatic selection bypasses the hook, so redirection does not recurse.
 
 For a custom bar, hide the native bar with `visibility: .hidden` (applied on
 iOS and Mac Catalyst), use unlabeled
-routes returning `any Coordinatable` / `some View`, and render ordinary buttons
+routes returning the child coordinator's type or `some View`, and render ordinary buttons
 from the coordinator's state. Attach the bar in `customize(_:)`. If guarding
 or re-taps matter, call `shouldSelect` yourself before programmatic selection.
 Give icon-only buttons accessible labels; apply badge/identifier queries to
@@ -281,7 +295,7 @@ A child returns with `dismissCoordinator(returning:)`. A view-only route reads
 `@Environment(\.destination)` and calls `destination.dismiss(returning:)`.
 Native `@Environment(\.dismiss)` keeps its usual behavior.
 
-Bind `awaiting:` on a typed route to a tuple when the child must be configured
+Bind `awaiting:` on a child route to a tuple when the child must be configured
 before waiting:
 
 ```swift
@@ -294,7 +308,7 @@ The tuple form returns `(coordinator: Child?, result: @MainActor () async -> Res
 synchronously, without `await`. Only `result()` suspends. In an async context an
 unbound `let x = present(.picker, awaiting:)` picks the suspending form, so
 destructure to get the tuple. `present` supports all four protocols; `route`
-supports flows. The tuple form needs a typed route.
+supports flows. The tuple form needs a child route.
 
 - A `.distinct` skip yields a nil handle and an immediately nil result; it
   does not wait on an existing destination.
@@ -321,7 +335,7 @@ is queued**. These are separate mutations, not an atomic replacement. Use
 
 Deep links live on a coordinator or the orchestrator owning the entry point.
 Views should call one action, not assemble a multi-step chain. Chain through
-typed routes:
+child routes:
 
 ```swift
 func openProfile(userID: Int) {
@@ -410,7 +424,7 @@ animation for one operation, wrap the call in
 
 Link **ScaffoldingTesting** only into tests. Use `@MainActor` Swift Testing suites,
 `activated()`, and public queries or typed `hierarchyContains(_:_:as:)` assertions.
-Use the child a typed route returns when the test navigates; `descendant(ofType:)` finds an
+Use the child a child route returns when the test navigates; `descendant(ofType:)` finds an
 already-created child when an app action performed the navigation.
 
 ```swift

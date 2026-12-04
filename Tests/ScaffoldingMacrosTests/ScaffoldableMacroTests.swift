@@ -21,15 +21,29 @@ struct ScaffoldableMacroTests {
     }
 
     @Test(arguments: [
-        "some SwiftUI.View", "any Scaffolding.Coordinatable",
-        "(some View,\n some View)", "(any Coordinatable,\n some View)",
+        "some SwiftUI.View", "Feature.ChildCoordinator",
+        "(some View,\n some View)", "(ChildCoordinator,\n some View)",
         "(some SwiftUI.View, SwiftUI.TabRole)",
-        "(any Scaffolding.Coordinatable, some SwiftUI.View, SwiftUI.TabRole)"
+        "(Feature.ChildCoordinator, some SwiftUI.View, SwiftUI.TabRole)"
     ])
     func recognizesStructuredReturns(_ type: String) throws {
         let (source, diagnostics) = try expand("@Route func screen() -> \(type) { fatalError() }", kind: "Scaffolding.TabCoordinatable")
         #expect(source.contains("case `screen`"))
         #expect(diagnostics.isEmpty)
+    }
+
+    @Test(arguments: [
+        "any Coordinatable", "any Scaffolding.Coordinatable",
+        "(any Coordinatable,\n some View)", "(any Coordinatable, TabRole)",
+        "(any Scaffolding.Coordinatable, some SwiftUI.View, SwiftUI.TabRole)"
+    ])
+    func erasedChildCoordinatorsAreDiagnosed(_ type: String) throws {
+        let (source, diagnostics) = try expand("@Route func screen() -> \(type) { fatalError() }", kind: "TabCoordinatable")
+        // The case stays, so the route reports one error, not one per call site.
+        #expect(source.contains("case `screen`"))
+        #expect(!source.contains("ChildRoute"))
+        #expect(diagnostics.count == 1)
+        #expect(diagnostics.first?.contains("cannot return any Coordinatable; name the concrete coordinator type") == true)
     }
 
     @Test(arguments: ["some View", "any Coordinatable", "(any Coordinatable, some View)", "ConcreteCoordinator", "Void"])
@@ -146,8 +160,24 @@ struct ScaffoldableMacroTests {
         for name in absent { #expect(!source.contains(name), "\(kind) should not generate \(name)") }
     }
 
-    @Test func untypedCoordinatorsGenerateNoTypedMembers() throws {
-        let (source, _) = try expand("@Route func settings() -> any Coordinatable { fatalError() }")
+    @Test(arguments: [
+        ("public", "", ""), ("public", "public", "public "), ("public", "package", "package "),
+        ("public", "fileprivate", "fileprivate "), ("package", "public", "package "), ("", "public", "")
+    ])
+    func typedTokensAreAsVisibleAsTheirRouteFunction(_ coordinator: String, _ route: String, _ token: String) throws {
+        let (source, diagnostics) = try expand(
+            "@Route \(route) func settings() -> SettingsCoordinator { fatalError() }", access: coordinator
+        )
+        #expect(diagnostics.isEmpty)
+        // An internal route of a public coordinator may build an internal child.
+        #expect(source.contains("\n    \(token)static var `settings`: ChildRoute<SettingsCoordinator>"))
+        #expect(source.contains("\n    \(token)static var `settings`: ChildRouteMeta<SettingsCoordinator>"))
+        let shimAccess = coordinator.isEmpty ? "" : coordinator + " "
+        #expect(source.contains("\(shimAccess)struct ChildRoute<__Child>"))
+    }
+
+    @Test func coordinatorsWithoutChildRoutesGenerateNoTypedMembers() throws {
+        let (source, _) = try expand("@Route func settings() -> some View { fatalError() }")
         #expect(!source.contains("ChildRoute"))
         #expect(!source.contains("typedRoute"))
     }

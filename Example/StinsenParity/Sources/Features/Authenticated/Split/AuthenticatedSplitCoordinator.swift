@@ -63,12 +63,12 @@ final class AuthenticatedSplitCoordinator: @MainActor SplitCoordinatable {
 
     /// The three tab flows, unchanged, in the detail column.
 
-    @Route func home() -> any Coordinatable { makeHome() }
+    @Route func home() -> HomeCoordinator { makeHome() }
 
-    @Route func profile() -> any Coordinatable { makeProfile() }
+    @Route func profile() -> ProfileCoordinator { makeProfile() }
 
-    @Route func testbed() -> any Coordinatable { makeTestbed() }
+    @Route func testbed() -> TestbedCoordinator { makeTestbed() }
 
     /// Presented rather than columned, because it returns a value.
-    @Route func createTodo() -> any Coordinatable { makeCreateTodo() }
+    @Route func createTodo() -> CreateTodoCoordinator { makeCreateTodo() }
 }

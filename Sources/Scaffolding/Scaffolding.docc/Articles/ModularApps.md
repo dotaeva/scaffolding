@@ -152,7 +152,7 @@ public func choose(_ id: String) {
 ## Link deep from the composition root
 
 Only the composition root imports every feature, so cross-module deep links
-live there and chain through public typed routes:
+live there and chain through public child routes:
 
 ```swift
 // AppFeature package

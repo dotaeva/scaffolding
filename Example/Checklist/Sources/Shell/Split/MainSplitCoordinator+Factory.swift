@@ -41,19 +41,19 @@ extension MainSplitCoordinator {
     /// exactly the composition SwiftUI expects — so pushes and modals
     /// inside the detail column are ordinary flow calls. The very same
     /// coordinator is pushed onto a stack on iPhone.
-    func makeDetail(todo: Todo) -> any Coordinatable {
+    func makeDetail(todo: Todo) -> TodoDetailCoordinator {
         TodoDetailCoordinator(todo: todo, store: store)
     }
 
     /// The playground, shown in the detail column from a sidebar row.
-    func makePlayground() -> any Coordinatable { PlaygroundCoordinator() }
+    func makePlayground() -> PlaygroundCoordinator { PlaygroundCoordinator() }
 
     /// Modal sub-flow that hands a new task back to its presenter.
-    func makeNewTodo(source: TaskSource) -> any Coordinatable {
+    func makeNewTodo(source: TaskSource) -> NewTodoCoordinator {
         NewTodoCoordinator(source: source, store: store)
     }
 
     /// The coordinator the iPhone shows as a tab is a sheet here — the
     /// presenter decides, and the flow never knows the difference.
-    func makeSettings() -> any Coordinatable { SettingsCoordinator(store: store) }
+    func makeSettings() -> SettingsCoordinator { SettingsCoordinator(store: store) }
 }

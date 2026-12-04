@@ -20,9 +20,9 @@ extension TestbedCoordinator {
     }
 
     /// The next generation down, so a nested testbed can say how deep it is.
-    func makeChildTestbed() -> any Coordinatable {
+    func makeChildTestbed() -> TestbedCoordinator {
         TestbedCoordinator(toasts: toasts, generation: generation + 1)
     }
 
-    func makePicker() -> any Coordinatable { PickerCoordinator() }
+    func makePicker() -> PickerCoordinator { PickerCoordinator() }
 }

@@ -15,7 +15,7 @@ import SwiftUI
 ///
 ///     @Route func home() -> some View { HomeView() }
 ///     @Route func detail(id: Int) -> some View { DetailView(id: id) }
-///     @Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+///     @Route func settings() -> SettingsCoordinator { .init() }
 /// }
 ///
 /// coordinator.route(to: .detail(id: 42))
@@ -35,13 +35,14 @@ public macro Scaffoldable(codable: Bool = false) = #externalMacro(module: "Scaff
 /// The return type says what the route is:
 ///
 /// ```swift
-/// @Route func home() -> some View { HomeView() }                        // a screen
-/// @Route func settings() -> SettingsCoordinator { SettingsCoordinator() } // a typed child
-/// @Route func help() -> any Coordinatable { HelpCoordinator() }          // an untyped child
+/// @Route func home() -> some View { HomeView() }             // a screen
+/// @Route func settings() -> SettingsCoordinator { .init() }  // a child
 /// ```
 ///
-/// Navigating to a typed child returns that coordinator's type, or `nil` when
-/// the request is skipped. A screen or an untyped child returns `Self`:
+/// A child route names the concrete coordinator it builds; returning
+/// `any Coordinatable` is an error. Navigating to a child returns that
+/// coordinator's type, or `nil` when the request is skipped. A screen
+/// returns `Self`:
 ///
 /// ```swift
 /// route(to: .settings)?.route(to: .account)   // SettingsCoordinator?

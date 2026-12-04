@@ -21,7 +21,17 @@ extension AppCoordinator {
     /// simply restore at their initial position.
     func restoreNavigationState() {
         guard let data = UserDefaults.standard.data(forKey: Self.stateKey) else { return }
+        restore(from: data)
+    }
+
+    /// A snapshot records the shell it was captured in. One taken in the
+    /// other layout (an iPad window resized, a backup moved between
+    /// devices) would bring back the wrong shell, so the root is checked
+    /// against the device afterwards and swapped for a fresh one.
+    func restore(from data: Data) {
         try? restoreNavigationState(from: data, mode: .replace)
+        let matchesLayout = layout == .tabs ? isRoot(.tabs) : isRoot(.split)
+        if isShowingShell, !matchesLayout { showShell() }
     }
 
     func forgetNavigationState() {

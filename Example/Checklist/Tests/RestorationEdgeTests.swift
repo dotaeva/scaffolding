@@ -32,18 +32,19 @@ struct RestorationEdgeTests {
         #expect(compose?.depth == 0)
     }
 
-    @Test("a snapshot from another layout degrades instead of crashing")
+    @Test("a snapshot from another layout restores into this device's shell")
     func crossLayoutSnapshot() throws {
         let tabApp = AppCoordinator(layout: .tabs).activated()
         tabApp.finishOnboarding()
         let data = try tabApp.captureNavigationState()
 
         let splitApp = AppCoordinator(layout: .split).activated()
-        try splitApp.restoreNavigationState(from: data, mode: .replay)
+        splitApp.restore(from: data)
 
-        // The root case matches, so the split shell is built; its own
-        // columns simply stay where they started.
-        #expect(splitApp.isRoot(.main))
+        // The snapshot's root is the tab shell; the app swaps in the shell
+        // this device shows, with its columns where they start.
+        #expect(splitApp.isRoot(.split))
+        #expect(splitApp.descendant(ofType: MainTabCoordinator.self) == nil)
         #expect(splitApp.descendant(ofType: MainSplitCoordinator.self) != nil)
     }
 }

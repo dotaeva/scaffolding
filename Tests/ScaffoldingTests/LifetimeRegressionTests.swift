@@ -8,30 +8,30 @@ import ScaffoldingTesting
 final class FixtureFlow: FlowCoordinatable {
     var stack = FlowStack<FixtureFlow>(root: .screen(id: 1))
     @Route func screen(id: Int) -> some View { Text("\(id)") }
-    @Route func child() -> any Coordinatable { FixtureFlow() }
-    @Route func wrapper() -> any Coordinatable { FixtureRoot() }
-    @Route func tabs() -> any Coordinatable { FixtureTabs() }
-    @Route func split() -> any Coordinatable { FixtureSplit() }
+    @Route func child() -> FixtureFlow { .init() }
+    @Route func wrapper() -> FixtureRoot { .init() }
+    @Route func tabs() -> FixtureTabs { .init() }
+    @Route func split() -> FixtureSplit { .init() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class FixtureRoot: RootCoordinatable {
     var root = Root<FixtureRoot>(root: .child(id: 1))
-    @Route func child(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func child(id: Int) -> FixtureFlow { .init() }
     @Route func other() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class FixtureTabs: TabCoordinatable {
     var tabItems = TabItems<FixtureTabs>(tabs: [.child(id: 1), .other])
-    @Route func child(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func child(id: Int) -> FixtureFlow { .init() }
     @Route func other() -> some View { EmptyView() }
 }
 
 @MainActor @Observable @Scaffoldable(codable: true)
 final class FixtureSplit: SplitCoordinatable {
     var columns = SplitColumns<FixtureSplit>(sidebar: .screen(id: 0), content: .screen(id: 1), detail: .child(id: 1))
-    @Route func child(id: Int) -> any Coordinatable { FixtureFlow() }
+    @Route func child(id: Int) -> FixtureFlow { .init() }
     @Route func screen(id: Int) -> some View { Text("\(id)") }
 }
 
@@ -39,7 +39,7 @@ final class FixtureSplit: SplitCoordinatable {
 final class FixtureFactoryTabs: TabCoordinatable {
     var tabItems = TabItems<FixtureFactoryTabs>(tabs: [.child])
     var calls = 0
-    @Route func child() -> (any Coordinatable, some View, TabRole) {
+    @Route func child() -> (FixtureFlow, some View, TabRole) {
         calls += 1
         return (FixtureFlow(), Text("\(calls)"), .search)
     }

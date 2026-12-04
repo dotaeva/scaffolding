@@ -26,9 +26,9 @@ final class ListsCoordinator: @MainActor FlowCoordinatable {
 
     @Route func tasks(source: TaskSource) -> some View { makeTasks(source: source) }
 
-    @Route func todo(todo: Todo) -> any Coordinatable { makeTodo(todo: todo) }
+    @Route func todo(todo: Todo) -> TodoDetailCoordinator { makeTodo(todo: todo) }
 
-    @Route func newTodo(source: TaskSource) -> any Coordinatable { makeNewTodo(source: source) }
+    @Route func newTodo(source: TaskSource) -> NewTodoCoordinator { makeNewTodo(source: source) }
 }
 
 // MARK: - Navigation

@@ -14,7 +14,7 @@ below has a direct query. Print the tree before changing misbehaving routing.
 |---|---|
 | A view — its owner or any ancestor | `@Environment(HomeCoordinator.self)` |
 | A coordinator — upward | ``Coordinatable/ancestor(ofType:)`` in one module; an injected capability across packages |
-| A coordinator — downward | the child a typed route call returns, never stored references |
+| A coordinator — downward | the child a route call returns, never stored references |
 | Anywhere — the top | ``Coordinatable/hierarchyRoot`` |
 
 Prefer the nearest coordinator. Reach an ancestor only for actions it owns,

@@ -22,12 +22,16 @@ public final class AtlasCoordinator: RootCoordinatable, AtlasSessionActions {
         self.session.actions = self
     }
 
-    @Route func welcome() -> any Coordinatable { WelcomeCoordinator(session: self) }
-    @Route func workspace(layout: AtlasLayout) -> any Coordinatable {
-        switch layout {
-        case .tabs: TabShellCoordinator(store: store, session: self, context: session)
-        case .split: SplitShellCoordinator(store: store, session: self, context: session)
-        }
+    @Route func welcome() -> WelcomeCoordinator { .init(session: self) }
+
+    // One route per shell: a route names the coordinator it builds, so
+    // `setRoot` hands the shell back.
+    @Route func tabWorkspace() -> TabShellCoordinator {
+        .init(store: store, session: self, context: session)
+    }
+
+    @Route func splitWorkspace() -> SplitShellCoordinator {
+        .init(store: store, session: self, context: session)
     }
 }
 
@@ -38,7 +42,18 @@ extension AtlasCoordinator {
     public func startExploring() {
         store.markStarted()
         session.dismissMessage()
-        setRoot(.workspace(layout: layout))
+        showWorkspace()
+    }
+
+    /// Whether either shell is the root, as opposed to Welcome.
+    public var isShowingWorkspace: Bool { isRoot(.tabWorkspace) || isRoot(.splitWorkspace) }
+
+    /// Replaces the root with a fresh shell for the current layout.
+    func showWorkspace() {
+        switch layout {
+        case .tabs: setRoot(.tabWorkspace)
+        case .split: setRoot(.splitWorkspace)
+        }
     }
     public func restartWelcome() { session.dismissMessage(); setRoot(.welcome) }
     public func switchLayout(_ layout: AtlasLayout) {

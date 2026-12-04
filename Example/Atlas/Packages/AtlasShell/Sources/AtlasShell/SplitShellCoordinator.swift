@@ -31,14 +31,14 @@ public final class SplitShellCoordinator: SplitCoordinatable, AtlasSelectionDele
 
     public init(store: AtlasStore, session: any AtlasSessionActions, context: AtlasSessionContext? = nil) { self.store = store; self.session = session; self.context = context }
     @Route func sidebar() -> some View { AtlasSidebar() }
-    @Route func discover() -> any Coordinatable { ExploreCoordinator(store: store, selection: self, session: context) }
-    @Route func saved() -> any Coordinatable { SavedCoordinator(store: store, selection: self, session: context) }
-    @Route func lab() -> any Coordinatable { LabCoordinator(session: session, context: context) }
+    @Route public func discover() -> ExploreCoordinator { .init(store: store, selection: self, session: context) }
+    @Route public func saved() -> SavedCoordinator { .init(store: store, selection: self, session: context) }
+    @Route public func lab() -> LabCoordinator { .init(session: session, context: context) }
     @Route func empty() -> some View { EmptyDetail() }
-    @Route func place(id: String) -> PlaceCoordinator { PlaceCoordinator(placeID: id, store: store, session: context) }
+    @Route public func place(id: String) -> PlaceCoordinator { .init(placeID: id, store: store, session: context) }
 
-    @Route func journey(id: UUID) -> any Coordinatable {
-        JourneyCoordinator(journeyID: id, store: store, selection: self, session: context)
+    @Route public func journey(id: UUID) -> JourneyCoordinator {
+        .init(journeyID: id, store: store, selection: self, session: context)
     }
 
     public func selectSection(_ section: AtlasSection) {

@@ -22,5 +22,5 @@ extension TodosCoordinator {
         )
     }
 
-    func makeCreateTodo() -> any Coordinatable { CreateTodoCoordinator() }
+    func makeCreateTodo() -> CreateTodoCoordinator { CreateTodoCoordinator() }
 }

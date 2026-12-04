@@ -21,8 +21,8 @@ public final class PlaceCoordinator: FlowCoordinatable {
 
     @Route func overview() -> some View { PlaceScreen() }
     @Route func highlights() -> some View { HighlightsScreen() }
-    @Route func planner() -> any Coordinatable {
-        PlannerCoordinator(place: PlaceCatalog.place(placeID) ?? PlaceCatalog.all[0])
+    @Route func planner() -> PlannerCoordinator {
+        .init(place: PlaceCatalog.place(placeID) ?? PlaceCatalog.all[0])
     }
 
     public func showHighlights() { route(to: .highlights, policy: .distinct) }

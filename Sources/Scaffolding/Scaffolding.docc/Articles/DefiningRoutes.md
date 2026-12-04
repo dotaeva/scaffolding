@@ -24,7 +24,7 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
     @Route func detail(id: Int, editable: Bool = false) -> some View {     // .detail(id:editable:)
         DetailView(id: id, editable: editable)
     }
-    @Route func settings() -> any Coordinatable { SettingsCoordinator() }  // .settings
+    @Route func settings() -> SettingsCoordinator { .init() }              // .settings
 }
 
 // At a call site
@@ -39,19 +39,20 @@ what the route is:
 | Return type | Destination | Coordinator |
 |---|---|---|
 | `some View` | Screen | Any |
-| `any Coordinatable` | Child coordinator | Any |
-| A concrete coordinator, such as `SettingsCoordinator` | Typed child coordinator | Any |
+| A concrete coordinator, such as `SettingsCoordinator` | Child coordinator | Any |
 | `(Child, some View)` | Child + tab label | ``TabCoordinatable`` |
 | `(some View, some View)` | Screen + tab label | ``TabCoordinatable`` |
 | `(Child, TabRole)`, `(some View, TabRole)` | Content + tab role | ``TabCoordinatable`` |
 | `(Child, some View, TabRole)`, `(some View, some View, TabRole)` | Content + label + role | ``TabCoordinatable`` |
 
-`Child` is `any Coordinatable` or a concrete coordinator type.
+`Child` is a concrete coordinator type.
 
 - Nothing is inferred from a return type. An unmarked function is never a
   route, so `customize(_:)`, view builders, and coordinator factories need no
   annotation wherever they live.
-- `@Route` on any other return type is an error.
+- `@Route` on any other return type is an error. That includes
+  `any Coordinatable`, alone or as a tab tuple's child: name the coordinator
+  the route builds.
 - A coordinator with no `@Route` that has a function returning `some View`,
   `any Coordinatable`, or a tab tuple of those is an error that points at the
   missing attribute. Unmarked functions returning a concrete coordinator are
@@ -62,13 +63,13 @@ what the route is:
 On a non-tab coordinator, tab tuples compile with a warning and their label
 and role are ignored.
 
-## Type a child route
+## Return the child a route builds
 
-Return the concrete coordinator instead of `any Coordinatable`. Navigating to
-the route then returns that coordinator's type:
+A child route returns its concrete coordinator. Navigating to the route
+returns that coordinator's type:
 
 ```swift
-@Route func settings() -> SettingsCoordinator { SettingsCoordinator() }
+@Route func settings() -> SettingsCoordinator { .init() }
 
 // At a call site
 route(to: .settings)?.route(to: .account)   // SettingsCoordinator?
@@ -77,13 +78,31 @@ route(to: .settings)?.route(to: .account)   // SettingsCoordinator?
 - Every call that reaches a child has the typed form: `route`, `present`,
   `setRoot`, `popToFirst`, `popToLast`, `selectFirstTab`, `selectLastTab`,
   `appendTab`, `insertTab`, `setDetail`, `setContent`, and `setSidebar`.
-- The call returns `nil` when the request is skipped. A route declared
-  `any Coordinatable` or `some View` still navigates but returns `Self`.
-- A typed tab names its child first in the tuple:
+- The call returns `nil` when the request is skipped. A view route still
+  navigates but returns `Self`.
+- A tab names its child first in the tuple:
   `@Route func home() -> (HomeCoordinator, some View)`.
-- Routes inside `#if` or marked `@available` keep the untyped call, as do
-  calls that rely on a default argument.
-- Return `any Coordinatable` when one route builds different coordinators.
+- Routes inside `#if` or marked `@available` keep the untyped call and return
+  `Self`, as do calls that rely on a default argument.
+- The typed call is as visible as its route function. In a `public`
+  coordinator, mark a route `public` to chain into it from another module; a
+  route left internal may build an internal coordinator.
+
+One route builds one coordinator type. When the child varies, such as a tab
+shell on iPhone and a split shell on iPad, declare one route per coordinator
+and choose the route at the call site:
+
+```swift
+@Route func tabs() -> MainTabCoordinator { .init() }
+@Route func split() -> MainSplitCoordinator { .init() }
+
+func showShell() {
+    switch layout {
+    case .tabs: setRoot(.tabs)
+    case .split: setRoot(.split)
+    }
+}
+```
 
 ## Set the macro option
 

@@ -24,7 +24,7 @@ final class LibraryCoordinator: @MainActor SplitCoordinatable {
 
     @Route func sidebar() -> some View { SidebarList() }
     @Route func placeholder() -> some View { ContentUnavailableView.search }
-    @Route func planet(id: Int) -> PlanetFlowCoordinator { PlanetFlowCoordinator(id: id) }
+    @Route func planet(id: Int) -> PlanetFlowCoordinator { .init(id: id) }
 }
 
 extension LibraryCoordinator {

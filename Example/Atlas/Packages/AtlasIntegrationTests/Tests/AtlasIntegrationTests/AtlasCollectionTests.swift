@@ -28,7 +28,7 @@ struct AtlasCollectionTests {
         #expect(reopened.snapshot == store.snapshot)
         let app = AtlasCoordinator(store: reopened).activated()
         app.bootstrap(checkpoint: nil)
-        #expect(app.isRoot(.workspace))
+        #expect(app.isShowingWorkspace)
         #expect(!app.hasCheckpoint)
         reopened.remove(plan.id)
         #expect(AtlasStore(storageURL: url).plans.isEmpty)

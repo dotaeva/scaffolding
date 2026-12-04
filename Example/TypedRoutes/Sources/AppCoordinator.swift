@@ -6,9 +6,9 @@ import Scaffolding
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .login)
 
-    @Route func login() -> LoginCoordinator { LoginCoordinator() }
+    @Route func login() -> LoginCoordinator { .init() }
 
-    @Route func main() -> MainTabCoordinator { MainTabCoordinator() }
+    @Route func main() -> MainTabCoordinator { .init() }
 }
 
 extension AppCoordinator {

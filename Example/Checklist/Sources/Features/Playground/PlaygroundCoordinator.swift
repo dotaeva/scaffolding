@@ -31,5 +31,5 @@ final class PlaygroundCoordinator: @MainActor FlowCoordinatable {
     @Route func lockedSheet() -> some View { makeLockedSheet() }
     @Route func cover() -> some View { makeCover() }
 
-    @Route func picker() -> any Coordinatable { makePicker() }
+    @Route func picker() -> PlaygroundPickerCoordinator { makePicker() }
 }

@@ -32,11 +32,13 @@ final class AppCoordinator: @MainActor RootCoordinatable {
     // body — @Scaffoldable scans only the class declaration, so a route
     // moved to an extension generates no case.
 
-    @Route func onboarding() -> any Coordinatable { makeOnboarding() }
+    @Route func onboarding() -> OnboardingCoordinator { makeOnboarding() }
 
-    // Builds either shell, so it can't be a typed route; one
-    // `.main` case also lets a snapshot restore across layouts.
-    @Route func main() -> any Coordinatable { makeMain() }
+    // One route per shell: a route names the coordinator it builds, so
+    // `setRoot(.tabs)` and `setRoot(.split)` each hand back their shell.
+    @Route func tabs() -> MainTabCoordinator { makeTabs() }
+
+    @Route func split() -> MainSplitCoordinator { makeSplit() }
 
     @Route func hierarchy() -> some View { makeHierarchy() }
 }
@@ -45,7 +47,18 @@ final class AppCoordinator: @MainActor RootCoordinatable {
 
 extension AppCoordinator {
     func finishOnboarding() {
-        setRoot(.main)
+        showShell()
+    }
+
+    /// Whether either shell is the root, as opposed to onboarding.
+    var isShowingShell: Bool { isRoot(.tabs) || isRoot(.split) }
+
+    /// Swaps in the shell that suits the device.
+    func showShell() {
+        switch layout {
+        case .tabs: setRoot(.tabs)
+        case .split: setRoot(.split)
+        }
     }
 
     /// Settings → "Restart Onboarding", reached with `ancestor(ofType:)`
