@@ -9,8 +9,8 @@ import SwiftUI
 /// scanned.
 ///
 /// ```swift
-/// @MainActor @Observable @Scaffoldable
-/// final class HomeCoordinator: @MainActor FlowCoordinatable {
+/// @Observable @Scaffoldable
+/// final class HomeCoordinator: FlowCoordinatable {
 ///     var stack = FlowStack<HomeCoordinator>(root: .home)
 ///
 ///     @Route func home() -> some View { HomeView() }

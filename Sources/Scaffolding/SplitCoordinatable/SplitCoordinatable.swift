@@ -17,8 +17,8 @@ import os.log
 /// types. A child ``FlowCoordinatable`` in a column gets its own stack.
 ///
 /// ```swift
-/// @MainActor @Observable @Scaffoldable
-/// final class LibraryCoordinator: @MainActor SplitCoordinatable {
+/// @Observable @Scaffoldable
+/// final class LibraryCoordinator: SplitCoordinatable {
 ///     var columns = SplitColumns<LibraryCoordinator>(
 ///         sidebar: .sidebar,
 ///         detail: .placeholder

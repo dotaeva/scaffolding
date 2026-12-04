@@ -14,8 +14,8 @@ import Observation
 /// and signed in. Declare a ``Root`` container and class-body routes:
 ///
 /// ```swift
-/// @MainActor @Observable @Scaffoldable
-/// final class AppCoordinator: @MainActor RootCoordinatable {
+/// @Observable @Scaffoldable
+/// final class AppCoordinator: RootCoordinatable {
 ///     var root = Root<AppCoordinator>(root: .login)
 ///
 ///     @Route func login() -> LoginCoordinator { .init() }

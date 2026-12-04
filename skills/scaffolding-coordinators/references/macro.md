@@ -7,8 +7,8 @@
 - a `value(for:)` bridge the framework uses to resolve cases into live `Destination` values.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home() -> some View { HomeView() }
@@ -20,18 +20,18 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 coordinator.route(to: .detail(item: planet))
 ```
 
-Declaration order of the attributes doesn't matter, but the class must be a `class` (typically `final`), `@Observable`, and conform to exactly one of the four coordinator protocols.
+Declaration order of the attributes doesn't matter, but the class must be a `class` (typically `final`), `@Observable`, and conform to exactly one of the four coordinator protocols. Those protocols are main-actor isolated, so a class that conforms in its declaration needs no `@MainActor`, on itself or on the conformance.
 
 The conformance may be spelled through a **refining protocol** — useful for sharing `customize(_:)` across several flows. The macro reads syntax only, so when the inheritance clause names no coordinator protocol directly it infers the kind from the declared state container (`FlowStack` / `TabItems` / `Root` / `SplitColumns`), in either spelling:
 
 ```swift
-@MainActor protocol TabFlow: FlowCoordinatable { }
+protocol TabFlow: FlowCoordinatable { }
 extension TabFlow {
     func customize(_ view: AnyView) -> some View { view.padding(.bottom, 60) }
 }
 
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor TabFlow {
+@Observable @Scaffoldable
+final class HomeCoordinator: TabFlow {
     var stack = FlowStack<HomeCoordinator>(root: .home)   // ⇒ flow coordinator
     @Route func home() -> some View { HomeView() }
 }

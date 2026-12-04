@@ -24,8 +24,8 @@ to get the tuple.
 ## Walking the tree from a cold launch
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class AppCoordinator: @MainActor RootCoordinatable {
+@Observable @Scaffoldable
+final class AppCoordinator: RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
     @Route func unauthenticated() -> LoginCoordinator { .init() }

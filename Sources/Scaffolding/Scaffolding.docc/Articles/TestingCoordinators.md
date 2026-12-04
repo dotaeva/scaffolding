@@ -5,7 +5,7 @@ rendered view.
 
 ## Overview
 
-A coordinator is a plain `@MainActor @Observable` class, and navigation
+A coordinator is a plain `@Observable` class on the main actor, and navigation
 changes its state synchronously. Test the shipping coordinator and assert on
 its public queries. Link **ScaffoldingTesting** only into test targets; it
 imports Swift Testing.

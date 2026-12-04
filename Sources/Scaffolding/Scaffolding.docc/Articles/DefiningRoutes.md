@@ -16,8 +16,8 @@ Undocumented routes get no synthesized documentation; implementation bodies
 and ordinary comments are omitted.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home() -> some View { HomeView() }                         // .home
@@ -30,6 +30,11 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
 // At a call site
 coordinator.route(to: .detail(id: 42))
 ```
+
+The coordinator protocols are isolated to the main actor, so a class that
+conforms in its declaration is isolated too, along with its extensions. It
+needs no `@MainActor`, whatever the module's default isolation. A conformance
+added in an extension does not isolate the class.
 
 ## Mark every route
 

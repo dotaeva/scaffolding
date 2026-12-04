@@ -11,8 +11,8 @@ the case is unchanged — installs it, and removes the previous branch with all
 its pushes and modals.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class AppCoordinator: @MainActor RootCoordinatable {
+@Observable @Scaffoldable
+final class AppCoordinator: RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
     @Route func unauthenticated() -> LoginCoordinator { .init() }

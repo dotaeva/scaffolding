@@ -13,8 +13,8 @@ modals inside it are ordinary flow calls.
 ![A split coordinator owns sidebar, optional content, and detail. setDetail removes the old detail branch and installs a fresh flow while the other columns stay in place.](split-columns)
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class LibraryCoordinator: @MainActor SplitCoordinatable {
+@Observable @Scaffoldable
+final class LibraryCoordinator: SplitCoordinatable {
     var columns = SplitColumns<LibraryCoordinator>(
         sidebar: .sidebar,
         detail: .placeholder

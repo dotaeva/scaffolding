@@ -9,8 +9,8 @@ child flow and a label. Each flow keeps its own stack while another tab is
 selected.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class MainTabCoordinator: @MainActor TabCoordinatable {
+@Observable @Scaffoldable
+final class MainTabCoordinator: TabCoordinatable {
     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .profile])
 
     @Route func home() -> (HomeCoordinator, some View) {

@@ -3,8 +3,8 @@
 Owns a push/pop flow. A top-level or modal flow creates a `NavigationStack`; a pushed child flow joins its host stack. Its destinations live on the coordinator; the view tree never sees a path binding.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home()             -> some View         { HomeView() }
@@ -34,8 +34,8 @@ var stack = FlowStack<HomeCoordinator>(root: .home)
 `FlowStack(root:pushing:)` materialises pushed destinations (bottom first) when the stack is first set up — for cold-launch restoration to a known place, mid-flow previews, or constructing a coordinator already showing a detail:
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack: FlowStack<HomeCoordinator>
 
     init(startingAt item: Item? = nil) {

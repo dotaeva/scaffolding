@@ -9,8 +9,8 @@ The single most important idea: Scaffolding's value is modular navigation across
 A minimal coordinator:
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home()             -> some View         { HomeView() }
@@ -18,6 +18,8 @@ final class HomeCoordinator: @MainActor FlowCoordinatable {
     @Route func settings()         -> SettingsCoordinator { .init() }
 }
 ```
+
+The coordinator protocols are main-actor isolated, so the class is too. Do not add `@MainActor` to the class or to the conformance; declare the conformance on the class, not in an extension.
 
 For the navigation calls themselves (`route`, `present`, `pop`, deep links, async variants) use the `scaffolding-routing` skill. For `@Environment` values (`\.destination`, typed coordinator injection, previews) use the `scaffolding-environment` skill. For unit-testing a coordinator — which is the payoff of keeping navigation state out of views — use the `scaffolding-testing` skill.
 

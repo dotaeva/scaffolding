@@ -11,8 +11,8 @@ parameters cannot be persisted. `awaiting:` avoids closure payloads, but the
 waiting task itself cannot survive process restart.
 
 ```swift
-@MainActor @Observable @Scaffoldable(codable: true)
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable(codable: true)
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
     @Route func home() -> some View { HomeView() }
     @Route func detail(id: Int) -> some View { DetailView(id: id) }

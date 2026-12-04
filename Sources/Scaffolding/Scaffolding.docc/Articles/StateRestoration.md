@@ -9,8 +9,8 @@ touching a view. Make routes `Codable`, capture at a checkpoint, and restore
 once per scene. Keep these snapshots separate from your app's data.
 
 ```swift
-@MainActor @Observable @Scaffoldable(codable: true)
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable(codable: true)
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home() -> some View { HomeView() }

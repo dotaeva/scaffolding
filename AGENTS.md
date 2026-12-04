@@ -88,8 +88,8 @@ helpers never pop screens.
 import SwiftUI
 import Scaffolding
 
-@MainActor @Observable @Scaffoldable
-final class HomeCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class HomeCoordinator: FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
     @Route func home() -> some View { HomeView() }
@@ -114,6 +114,10 @@ A function is a route only when it carries `@Route`; nothing is inferred from
 return types. A member macro cannot see extensions, so `@Route` there
 generates no case. Unmarked functions (`customize`, view builders, factories)
 are never routes, wherever they live.
+
+The coordinator protocols are main-actor isolated, so a class that conforms in
+its declaration is too. Do not write `@MainActor` on the class or on the
+conformance. A conformance added in an extension does not isolate the class.
 
 | `@Route` return type | Meaning |
 |---|---|

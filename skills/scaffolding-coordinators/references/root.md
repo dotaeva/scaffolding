@@ -3,8 +3,8 @@
 Use when the **entire view hierarchy** is replaced at once: authentication ↔ main app, onboarding ↔ home, workspace switching. Typically the app's outermost coordinator.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class AppCoordinator: @MainActor RootCoordinatable {
+@Observable @Scaffoldable
+final class AppCoordinator: RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
     @Route func unauthenticated() -> LoginCoordinator { .init() }

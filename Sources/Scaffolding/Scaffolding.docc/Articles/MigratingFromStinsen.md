@@ -144,8 +144,8 @@ struct LoginScreen: View {
 import SwiftUI
 import Scaffolding
 
-@MainActor @Observable @Scaffoldable
-final class UnauthenticatedCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class UnauthenticatedCoordinator: FlowCoordinatable {
     var stack = FlowStack<UnauthenticatedCoordinator>(root: .login)
 
     @Route func login() -> some View { LoginScreen() }
@@ -214,8 +214,8 @@ struct TodosScreen: View {
 }
 
 // Scaffolding
-@MainActor @Observable @Scaffoldable
-final class TodosCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class TodosCoordinator: FlowCoordinatable {
     var stack = FlowStack<TodosCoordinator>(root: .todos)
 
     @Route func todos() -> some View { TodosScreen() }
@@ -327,8 +327,8 @@ Button("Add") {
     }
 }
 
-@MainActor @Observable @Scaffoldable
-final class CreateTodoCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class CreateTodoCoordinator: FlowCoordinatable {
     var stack = FlowStack<CreateTodoCoordinator>(root: .create)
 
     @Route func create() -> some View { CreateTodoScreen() }
@@ -395,8 +395,8 @@ Button("Sign in") { main.root(\.authenticated, user) }
 Button("Sign out") { main.root(\.unauthenticated) }
 
 // Scaffolding
-@MainActor @Observable @Scaffoldable
-final class MainCoordinator: @MainActor RootCoordinatable {
+@Observable @Scaffoldable
+final class MainCoordinator: RootCoordinatable {
     var root: Root<MainCoordinator>
 
     init(user: User? = nil) {
@@ -479,8 +479,8 @@ final class AuthenticatedCoordinator: TabCoordinatable {
 Button("Show todos") { tabs.focusFirst(\.todos) }
 
 // Scaffolding
-@MainActor @Observable @Scaffoldable
-final class AuthenticatedCoordinator: @MainActor TabCoordinatable {
+@Observable @Scaffoldable
+final class AuthenticatedCoordinator: TabCoordinatable {
     var tabItems = TabItems<AuthenticatedCoordinator>(tabs: [
         .home,
         .todos,

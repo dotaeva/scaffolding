@@ -15,8 +15,8 @@ import Observation
 /// optional label or `TabRole`:
 ///
 /// ```swift
-/// @MainActor @Observable @Scaffoldable
-/// final class MainTabCoordinator: @MainActor TabCoordinatable {
+/// @Observable @Scaffoldable
+/// final class MainTabCoordinator: TabCoordinatable {
 ///     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .settings])
 ///
 ///     @Route func home() -> (HomeCoordinator, some View) {

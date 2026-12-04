@@ -7,8 +7,8 @@ A `SplitCoordinatable` wraps a `NavigationSplitView`: a sidebar column, an optio
 Column assignment lives in the `SplitColumns` initializer, not in the route functions — routes keep the ordinary `@Route` return types (`some View` or a concrete coordinator; tab tuples don't apply here).
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class LibraryCoordinator: @MainActor SplitCoordinatable {
+@Observable @Scaffoldable
+final class LibraryCoordinator: SplitCoordinatable {
     var columns = SplitColumns<LibraryCoordinator>(
         sidebar: .sidebar,
         detail: .placeholder,                 // shown before any selection

@@ -3,8 +3,8 @@
 Each tab is a destination: a child coordinator (typical) or a plain view. Provide a `TabItems` container listing the initial tabs.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class MainTabCoordinator: @MainActor TabCoordinatable {
+@Observable @Scaffoldable
+final class MainTabCoordinator: TabCoordinatable {
     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .profile])
 
     @Route func home() -> (HomeCoordinator, some View) {
@@ -123,8 +123,8 @@ To replace the system tab bar with your own UI, stay on `TabCoordinatable` — d
 3. **Build the bar from the macro-generated values.** The bar is an ordinary view: it reads the coordinator from `@Environment`, renders a button per `Destinations.Meta` case, selects via `selectFirstTab(_:)`, and derives selected state from `selectedTabDestination`. Badges come from `badge(for:)`, accessibility identifiers from `tabAccessibilityIdentifier(for:)` (apply with `.accessibilityIdentifier` on the button). Attach it in `customize(_:)`, which wraps the whole `TabView`.
 
 ```swift
-@MainActor @Observable @Scaffoldable
-final class MainTabCoordinator: @MainActor TabCoordinatable {
+@Observable @Scaffoldable
+final class MainTabCoordinator: TabCoordinatable {
     var tabItems = TabItems<MainTabCoordinator>(
         tabs: [.home, .profile],
         visibility: .hidden          // native bar off

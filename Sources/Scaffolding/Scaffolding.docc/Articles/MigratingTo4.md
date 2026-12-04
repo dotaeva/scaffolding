@@ -264,8 +264,8 @@ injected into its views' environment, and a view reads it from there:
 
 ```swift
 // 3.x
-@MainActor @Observable @Scaffoldable(injectsCoordinator: false)
-final class PickerCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable(injectsCoordinator: false)
+final class PickerCoordinator: FlowCoordinatable {
     var stack = FlowStack<PickerCoordinator>(root: .picker)
 
     func picker() -> some View { PickerScreen(coordinator: self) }
@@ -276,8 +276,8 @@ struct PickerScreen: View {
 }
 
 // 4.0
-@MainActor @Observable @Scaffoldable
-final class PickerCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class PickerCoordinator: FlowCoordinatable {
     var stack = FlowStack<PickerCoordinator>(root: .picker)
 
     @Route func picker() -> some View { PickerScreen() }

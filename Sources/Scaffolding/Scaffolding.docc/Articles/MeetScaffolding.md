@@ -27,8 +27,8 @@ template's other `@main` declaration.
 import SwiftUI
 import Scaffolding
 
-@MainActor @Observable @Scaffoldable
-final class LibraryCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class LibraryCoordinator: FlowCoordinatable {
     var stack = FlowStack<LibraryCoordinator>(root: .library)
 
     @Route func library() -> some View { LibraryView() }
@@ -94,8 +94,8 @@ Then define the child:
 
 <!-- checked-swift: first-flow-settings -->
 ```swift
-@MainActor @Observable @Scaffoldable
-final class SettingsCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+final class SettingsCoordinator: FlowCoordinatable {
     var stack = FlowStack<SettingsCoordinator>(root: .settings)
 
     @Route func settings() -> some View { SettingsView() }

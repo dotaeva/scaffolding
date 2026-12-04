@@ -46,8 +46,8 @@ Every feature ──► Domain   models and capability protocols
 
 ```swift
 // Planner package
-@MainActor @Observable @Scaffoldable
-public final class PlannerCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+public final class PlannerCoordinator: FlowCoordinatable {
     public var stack = FlowStack<PlannerCoordinator>(root: .details)
     public let place: Place
 
@@ -99,8 +99,8 @@ public protocol SessionActions: AnyObject {
 }
 
 // Settings package
-@MainActor @Observable @Scaffoldable
-public final class SettingsCoordinator: @MainActor FlowCoordinatable {
+@Observable @Scaffoldable
+public final class SettingsCoordinator: FlowCoordinatable {
     public var stack = FlowStack<SettingsCoordinator>(root: .settings)
     private weak var session: (any SessionActions)?
 
