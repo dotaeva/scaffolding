@@ -445,10 +445,14 @@ public struct ScaffoldableMacro: MemberMacro {
             ))
         }.joined(separator: "\n")
         let conformances = codable ? "Destinationable, Codable" : "Destinationable"
+        // A module with main-actor default isolation would infer an isolated
+        // Equatable conformance for Meta, which DestinationMeta cannot use.
+        // Meta is nonisolated instead, and names Sendable because it no
+        // longer gets that from the main actor.
         return try EnumDeclSyntax("""
         \(raw: accessModifier)enum Destinations: \(raw: conformances) {
             \(raw: accessModifier)typealias Owner = \(raw: className)
-            \(raw: accessModifier)enum Meta: DestinationMeta {
+            \(raw: accessModifier)nonisolated enum Meta: DestinationMeta, Sendable {
                 \(raw: metaCases)
             }
             \(raw: mainCases)

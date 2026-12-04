@@ -280,9 +280,17 @@ struct ScaffoldableMacroTests {
 
     @Test func preservesPackageAccess() throws {
         let (source, diagnostics) = try expand("@Route func home() -> some View {}", access: "package")
-        for declaration in ["enum Destinations", "enum Meta", "typealias Owner", "var meta", "var isAvailable", "func value"] {
+        for declaration in ["enum Destinations", "nonisolated enum Meta", "typealias Owner", "var meta", "var isAvailable", "func value"] {
             #expect(source.contains("package " + declaration))
         }
+        #expect(diagnostics.isEmpty)
+    }
+
+    @Test func metaIsNonisolatedAndSendable() throws {
+        // Under main-actor default isolation an inferred Equatable conformance
+        // would be isolated, and DestinationMeta could not depend on it.
+        let (source, diagnostics) = try expand("@Route func home() -> some View {}", access: "public")
+        #expect(source.contains("public nonisolated enum Meta: DestinationMeta, Sendable"))
         #expect(diagnostics.isEmpty)
     }
 

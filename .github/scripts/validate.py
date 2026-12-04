@@ -74,6 +74,15 @@ def validate(mode):
                 if not passed:
                     failed = True
                     print(output)
+                if expected or source.stem.startswith("sending_"):
+                    continue
+                # New Xcode app targets default to main-actor isolation.
+                result = run(command + ["-default-isolation", "MainActor"])
+                print(f"{source.name} (MainActor default): {'PASS' if result.returncode == 0 else 'FAIL'}",
+                      flush=True)
+                if result.returncode:
+                    failed = True
+                    print(result.stdout + result.stderr)
         else:
             arch = platform.machine()
             targets = [

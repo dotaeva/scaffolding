@@ -61,5 +61,12 @@ let package = Package(
             name: "ScaffoldingTests",
             dependencies: ["Scaffolding", "ScaffoldingTesting"]
         ),
+        // New Xcode app targets default to main-actor isolation. This target
+        // compiles and runs coordinators the way such a module does.
+        .testTarget(
+            name: "ScaffoldingDefaultIsolationTests",
+            dependencies: ["Scaffolding", "ScaffoldingTesting"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
+        ),
     ]
 )
