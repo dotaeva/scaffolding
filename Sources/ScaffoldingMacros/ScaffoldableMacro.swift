@@ -1202,7 +1202,7 @@ struct ScaffoldingMacroWarning: DiagnosticMessage {
     )
     
     static let erasedChildCoordinator = ScaffoldingMacroWarning(
-        message: "@Route cannot return any Coordinatable; name the concrete coordinator type, such as SettingsCoordinator, so navigating to this route returns it.",
+        message: "@Route cannot return any Coordinatable; name the concrete coordinator type.",
         severity: .error
     )
 
