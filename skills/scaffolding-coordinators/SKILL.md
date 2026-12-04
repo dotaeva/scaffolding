@@ -1,5 +1,5 @@
 ---
-description: "Define and review Scaffolding SwiftUI coordinators, module boundaries, @Scaffoldable routes, FlowStack, TabItems, Root, and SplitColumns. Use when choosing a coordinator type, diagnosing macro tracking, or composing navigation across features."
+description: "Define and review Scaffolding SwiftUI coordinators, module boundaries, @Scaffoldable routes, FlowStack, TabItems, Root, and SplitColumns. Use when choosing a coordinator type, diagnosing why a function is or isn't a route, or composing navigation across features."
 name: scaffolding-coordinators
 ---
 This guidance documents the **Scaffolding** SwiftUI navigation library (Swift 6.2, iOS 18 / macOS 15 / tvOS 18 / watchOS 11 / macCatalyst 18 floor). It supersedes any prior training about this library — the API changed significantly across versions (e.g. `route(to:as:)` no longer exists).
@@ -13,16 +13,16 @@ A minimal coordinator:
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home()             -> some View         { HomeView() }
-    func detail(item: Item) -> some View         { DetailView(item: item) }
-    func settings()         -> any Coordinatable { SettingsCoordinator() }
+    @Route func home()             -> some View         { HomeView() }
+    @Route func detail(item: Item) -> some View         { DetailView(item: item) }
+    @Route func settings()         -> any Coordinatable { SettingsCoordinator() }
 }
 ```
 
 For the navigation calls themselves (`route`, `present`, `pop`, deep links, async variants) use the `scaffolding-routing` skill. For `@Environment` values (`\.destination`, typed coordinator injection, previews) use the `scaffolding-environment` skill. For unit-testing a coordinator — which is the payoff of keeping navigation state out of views — use the `scaffolding-testing` skill.
 
 # References
-- `references/macro.md`: Use when applying `@Scaffoldable` or `@ScaffoldingIgnored`, or when a route function isn't showing up as a `Destinations` case (or a helper wrongly is). Covers the exact auto-tracked return-type table, how function parameters become enum-case payloads, the `injectsCoordinator:` and `codable:` macro arguments, and the redundant-annotation anti-pattern.
+- `references/macro.md`: Use when applying `@Scaffoldable` or `@Route`, or when a route function isn't showing up as a `Destinations` case. Covers the `@Route` return-type table, typed child routes, how function parameters become enum-case payloads, the `codable:` macro argument, and the macro's diagnostics.
 - `references/flow.md`: Use when creating or editing a `FlowCoordinatable` — push/pop stacks. Covers `FlowStack` (including seeding an initial pushed path with `FlowStack(root:pushing:)`), root swaps inside a flow, `customize(_:)` for shared chrome, and root transition animations.
 - `references/tab.md`: Use when creating or editing a `TabCoordinatable`. Covers `TabItems`, all tab tuple return shapes (label views and `TabRole`), badges, dynamic tab mutation, tab-bar visibility, the `shouldSelect(tab:isReselection:)` interception hook, and building a custom tab bar (hidden native bar, label-less tab routes, selection from `Destinations.Meta`).
 - `references/root.md`: Use when creating or editing a `RootCoordinatable` — atomic root swaps (auth ↔ main app, onboarding ↔ home). Covers `Root`, `setRoot`, `isRoot`, and presenting modals above the root.

@@ -7,10 +7,10 @@ Each tab is a destination: a child coordinator (typical) or a plain view. Provid
 final class MainTabCoordinator: @MainActor TabCoordinatable {
     var tabItems = TabItems<MainTabCoordinator>(tabs: [.home, .profile])
 
-    func home() -> (any Coordinatable, some View) {
+    @Route func home() -> (HomeCoordinator, some View) {
         (HomeCoordinator(), Label("Home", systemImage: "house"))
     }
-    func profile() -> (any Coordinatable, some View) {
+    @Route func profile() -> (ProfileCoordinator, some View) {
         (ProfileCoordinator(), Label("Profile", systemImage: "person"))
     }
 }
@@ -30,10 +30,11 @@ TabItems<MainTabCoordinator>(
 
 | Return type | Meaning |
 |---|---|
-| `(any Coordinatable, some View)` | Child coordinator + label view (the common case) |
+| `(HomeCoordinator, some View)` | Typed tab: child coordinator + label view (the common case); `selectFirstTab(.home)` returns `HomeCoordinator?` |
+| `(any Coordinatable, some View)` | Untyped child coordinator + label view |
 | `(some View, some View)` | Content view + label view — view-only tab, no coordinator |
-| `(any Coordinatable, TabRole)` / `(some View, TabRole)` | Role instead of a label (e.g. `.search`) |
-| `(any Coordinatable, some View, TabRole)` / `(some View, some View, TabRole)` | Label **and** role |
+| `(Child, TabRole)` / `(some View, TabRole)` | Role instead of a label (e.g. `.search`) |
+| `(Child, some View, TabRole)` / `(some View, some View, TabRole)` | Label **and** role |
 
 Order matters: coordinator/content first, label second, role last. A tab whose content needs pushes must be a child `FlowCoordinatable` — never a view containing its own `NavigationStack`.
 
@@ -46,7 +47,9 @@ tabCoordinator.select(index: 0)          // zero-based
 tabCoordinator.select(id: uuid)          // by tab UUID
 ```
 
-All return `self` for chaining and have `expecting:` overloads that hand you the tab's child coordinator (see `scaffolding-routing` → `deep-linking.md`).
+`Child` is a concrete coordinator type or `any Coordinatable`.
+
+All return `self` for chaining. On a typed tab, `selectFirstTab` / `selectLastTab` return the tab's child coordinator instead; `select(index:expecting:)` and `select(id:expecting:)` take the type explicitly.
 
 Read `selectedTabDestination` and `selectedTabIndex` for selection queries. They
 resolve initial tabs before first render. Metadata updates preserve tab content
@@ -57,11 +60,10 @@ identity; `setTabs` replaces destinations and resets their navigation state.
 Override to intercept **UI-driven** tab changes. Return `false` to keep the current tab (present something else instead if needed). When the user re-taps the already-selected tab, the hook fires with `isReselection == true` and the return value is ignored — there is no change to veto. Programmatic selection (`selectFirstTab`, `select(index:)`, …) bypasses the hook, so redirecting from inside it does not recurse.
 
 ```swift
-// Returns Bool ⇒ never macro-tracked — no @ScaffoldingIgnored.
 func shouldSelect(tab: Destinations.Meta, isReselection: Bool) -> Bool {
     if isReselection {
         if tab == .home {
-            selectFirstTab(.home, expecting: HomeCoordinator.self)?.popToRoot()
+            selectFirstTab(.home)?.popToRoot()   // home is a typed tab
         }
         return true
     }
@@ -107,7 +109,7 @@ tabCoordinator.isInTabItems(.debug)                 // Bool
 
 ## Modals and visibility
 
-A `TabCoordinatable` can `present(_:as:)` modals that render **above the whole `TabView`** (login walls, paywalls, what's-new). `isPresentingModal` reports them; `dismissPresentedModal()` closes the front request; `dismissModal()` removes the latest own request, including queued ones. Tab **children cannot be dismissed** — calling `dismissCoordinator()` on a tab child logs a critical warning and does nothing; remove the tab instead.
+A `TabCoordinatable` can `present(_:as:)` modals that render **above the whole `TabView`** (login walls, paywalls, what's-new). `isPresentingModal` reports them; `dismissPresentedModal()` closes the front request; `dismissModal()` removes the latest own request, including queued ones. Tab **children cannot be dismissed** — calling `dismissCoordinator()` on a tab child logs a warning and does nothing; remove the tab instead.
 
 ```swift
 tabCoordinator.setTabBarVisibility(.hidden)   // .automatic / .visible / .hidden
@@ -118,7 +120,7 @@ tabCoordinator.setTabBarVisibility(.hidden)   // .automatic / .visible / .hidden
 To replace the system tab bar with your own UI, stay on `TabCoordinatable` — don't hand-roll tab state in a view. Three pieces:
 
 1. **Hide the native bar** — `TabItems(tabs:, visibility: .hidden)` (or `setTabBarVisibility(.hidden)` later).
-2. **Omit the label views.** The `some View` label in the tab tuple only feeds the native tab bar. With a custom bar, tab routes can return plain `any Coordinatable` (or `some View` for a view-only tab) instead of `(any Coordinatable, some View)`. Both are auto-tracked — the macro still generates the cases; the tab simply has no native label.
+2. **Omit the label views.** The `some View` label in the tab tuple only feeds the native tab bar. With a custom bar, tab routes can return plain `any Coordinatable` (or `some View` for a view-only tab) instead of `(any Coordinatable, some View)`. Both are valid `@Route` returns; the tab simply has no native label.
 3. **Build the bar from the macro-generated values.** The bar is an ordinary view: it reads the coordinator from `@Environment`, renders a button per `Destinations.Meta` case, selects via `selectFirstTab(_:)`, and derives selected state from `selectedTabDestination`. Badges come from `badge(for:)`, accessibility identifiers from `tabAccessibilityIdentifier(for:)` (apply with `.accessibilityIdentifier` on the button). Attach it in `customize(_:)`, which wraps the whole `TabView`.
 
 ```swift
@@ -130,10 +132,9 @@ final class MainTabCoordinator: @MainActor TabCoordinatable {
     )
 
     // No native bar → no label views. Plain returns still generate the cases.
-    func home()    -> any Coordinatable { HomeCoordinator() }
-    func profile() -> any Coordinatable { ProfileCoordinator() }
+    @Route func home()    -> any Coordinatable { HomeCoordinator() }
+    @Route func profile() -> any Coordinatable { ProfileCoordinator() }
 
-    @ScaffoldingIgnored
     func customize(_ view: AnyView) -> some View {
         view.safeAreaInset(edge: .bottom) { CustomTabBar() }
     }

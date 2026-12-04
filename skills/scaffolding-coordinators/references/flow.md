@@ -7,11 +7,11 @@ Owns a push/pop flow. A top-level or modal flow creates a `NavigationStack`; a p
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
 
-    func home()             -> some View         { HomeView() }
-    func detail(item: Item) -> some View         { DetailView(item: item) }
-    func settings()         -> any Coordinatable { SettingsCoordinator() }
+    @Route func home()             -> some View         { HomeView() }
+    @Route func detail(item: Item) -> some View         { DetailView(item: item) }
+    @Route func settings()         -> any Coordinatable { SettingsCoordinator() }
 
-    // Void helpers are never macro-tracked — no annotation needed.
+    // Unmarked functions are never routes.
     func openDetail(_ item: Item) { route(to: .detail(item: item)) }
     func openSettings() { present(.settings, as: .sheet) }
 }
@@ -55,7 +55,7 @@ There is **no** macro-synthesised `init(initialRoute:)` — if you want a parame
 ```swift
 flow.setRoot(.home)                          // default animation
 flow.setRoot(.home, animation: .snappy)      // one-off override
-flow.setRootTransitionAnimation(.easeInOut)  // change the default (Flow and Root coordinators)
+flow.setTransitionAnimation(.easeInOut)      // change the default (every coordinator kind)
 ```
 
 ## `customize(_:)` — shared chrome for every screen
@@ -63,8 +63,7 @@ flow.setRootTransitionAnimation(.easeInOut)  // change the default (Flow and Roo
 Every coordinator can wrap all content it presents:
 
 ```swift
-// Returns `some View`, so the macro WOULD track it — @ScaffoldingIgnored is required here.
-@ScaffoldingIgnored
+// No @Route, so it is not a destination.
 func customize(_ view: AnyView) -> some View {
     view
         .navigationBarTitleDisplayMode(.inline)

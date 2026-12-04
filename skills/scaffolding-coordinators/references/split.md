@@ -4,7 +4,7 @@ A `SplitCoordinatable` wraps a `NavigationSplitView`: a sidebar column, an optio
 
 ## Defining one
 
-Column assignment lives in the `SplitColumns` initializer, not in the route functions — routes keep the ordinary auto-tracked return types (`some View` / `any Coordinatable`; tab tuples don't apply here).
+Column assignment lives in the `SplitColumns` initializer, not in the route functions — routes keep the ordinary `@Route` return types (`some View`, `any Coordinatable`, or a concrete coordinator; tab tuples don't apply here).
 
 ```swift
 @MainActor @Observable @Scaffoldable
@@ -19,9 +19,9 @@ final class LibraryCoordinator: @MainActor SplitCoordinatable {
     // Domain state, not navigation state: which planet is showing.
     private(set) var selectedPlanetId: Int?
 
-    func sidebar() -> some View { SidebarList() }
-    func placeholder() -> some View { ContentUnavailableView.search }
-    func planet(id: Int) -> any Coordinatable { PlanetFlowCoordinator(id: id) }
+    @Route func sidebar() -> some View { SidebarList() }
+    @Route func placeholder() -> some View { ContentUnavailableView.search }
+    @Route func planet(id: Int) -> PlanetFlowCoordinator { PlanetFlowCoordinator(id: id) }
 
     // Sidebar rows call this. Guard re-selection on domain state — NOT
     // `policy: .distinct`: every planet is the same `.planet` case, and
@@ -39,10 +39,10 @@ Three-column form: `SplitColumns(sidebar:content:detail:)` — sidebar → conte
 
 ## Column semantics
 
-- `setDetail(_:policy:)` / `setContent(_:policy:)` / `setSidebar(_:policy:)` **replace** the column, like a `setRoot` — the previous destination is torn down (its `onDismiss`/continuations fire once, a child coordinator loses its pushed state). `.distinct` makes re-selection a no-op, but it compares **case identity only** — associated values are ignored, so with one parameterized case (`.planet(id:)`) guard on domain state as above; use `.distinct` only when each selectable destination is its own case.
-- All three have `expecting:` overloads for deep links: `split.setDetail(.planet(id: 4), expecting: PlanetFlowCoordinator.self)?.route(to: .moon(id: 2))`.
+- `setDetail(_:policy:)` / `setContent(_:policy:)` / `setSidebar(_:policy:)` **replace** the column, like a `setRoot` — the previous destination is torn down (its awaiting callers resume once, a child coordinator loses its pushed state). `.distinct` makes re-selection a no-op, but it compares **case identity only** — associated values are ignored, so with one parameterized case (`.planet(id:)`) guard on domain state as above; use `.distinct` only when each selectable destination is its own case.
+- On a typed route all three return the column's child for deep links: `split.setDetail(.planet(id: 4))?.route(to: .moon(id: 2))`.
 - A child `FlowCoordinatable` in a column builds its own `NavigationStack` there — exactly the composition SwiftUI expects inside a split-view column. Pushes, pops, and modals inside the column are ordinary flow calls.
-- Column children cannot `dismissCoordinator()` — columns are structural, like tabs (a critical error is logged). Replace the column instead.
+- Column children cannot `dismissCoordinator()` — columns are structural, like tabs (a warning is logged). Replace the column instead.
 - Selection *highlight* stays in the sidebar view; the coordinator owns only which destination the detail column shows. Use a native `List(selection:)` synced with the coordinator's domain state. Platform caveat: the iPad portrait **overlay** sidebar does not auto-dismiss after a selection when the detail is coordinator-driven (SwiftUI only auto-hides it for selection-bound details) — the user taps the detail area to close it, or hide it with `setColumnVisibility(.detailOnly)` when you know the sidebar is overlaid.
 
 ## Visibility and compact width
@@ -60,7 +60,7 @@ Three-column form: `SplitColumns(sidebar:content:detail:)` — sidebar → conte
 
 ## Modals
 
-`present(_:as:policy:)`, `expecting:` / `awaiting:` (including combined forms), modal queue helpers, and `isPresentingModal` all work exactly as on `TabCoordinatable` — the modal renders above the whole split view.
+`present(_:as:policy:)`, typed routes and `awaiting:` (including the tuple form), modal queue helpers, and `isPresentingModal` all work exactly as on `TabCoordinatable` — the modal renders above the whole split view.
 
 ## Placement rule (hard)
 
@@ -72,4 +72,4 @@ A `SplitCoordinatable` must never be pushed or used as the root of a `FlowCoordi
 - `debugHierarchy()` renders the coordinator as `[split]` with `sidebar .sidebar` / `detail .planet → PlanetFlowCoordinator [flow]` lines.
 - `hierarchySnapshot()` / `hierarchyContains` use the `.column(.sidebar / .content / .detail)` role: `#expect(app.hierarchyContains(LibraryCoordinator.self, .planet, as: .column(.detail)))`.
 - Views can read `@Environment(\.destination).column` to know which column they render in.
-- With `@Scaffoldable(codable: true)`, `captureNavigationState()` / `restoreNavigationState(from:)` round-trip all three columns, their children's state, and the column visibility.
+- With `@Scaffoldable(codable: true)`, `captureNavigationState()` / `restoreNavigationState(from:mode:)` round-trip all three columns, their children's state, and the column visibility.

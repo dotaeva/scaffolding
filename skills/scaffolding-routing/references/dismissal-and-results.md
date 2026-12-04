@@ -43,15 +43,15 @@ place. Check `Task.isCancelled` after waiting when cancellation needs different
 handling; a nil result alone does not identify the completion reason.
 
 Removed branches detach before their awaiting calls resume, so callers can start
-new navigation safely. Each destination resolves once. Deprecated `onDismiss:`
-overloads follow the same removal lifecycle; do not generate new uses.
+new navigation safely. Each destination resolves once. The closure-based
+`onDismiss:` overloads have been removed; await the call instead.
 
 ## Repeated updates: constructor callbacks
 
 A child that reports several times before dismissal can receive a callback:
 
 ```swift
-func editor(onChange: @escaping @MainActor (Draft) -> Void) -> any Coordinatable {
+@Route func editor(onChange: @escaping @MainActor (Draft) -> Void) -> any Coordinatable {
     EditorCoordinator(onChange: onChange)
 }
 
@@ -66,5 +66,5 @@ The child calls `onChange` as needed and eventually `dismissCoordinator()`.
 The presenter does not observe the child's internal state. Callback route
 payloads are incompatible with `@Scaffoldable(codable: true)`.
 
-For non-async entry points that need one result, use a task or the combined
-`expecting:` + `awaiting:` overload. See `async-navigation.md`.
+For non-async entry points that need one result, use a task or the tuple form
+of `awaiting:` on a typed route. See `async-navigation.md`.

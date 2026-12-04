@@ -8,7 +8,7 @@ func route(to destination: Destinations,
            policy: RoutePolicy = .always) -> Self
 ```
 
-Pushes onto the flow's stack. There is **no `as:` parameter** — presenting modally is `present(_:as:)`. Awaiting calls resolve when the destination leaves by any path (pop, back swipe, root swap, coordinator dismissal). Legacy `onDismiss:` overloads are deprecated.
+Pushes onto the flow's stack. There is **no `as:` parameter** — presenting modally is `present(_:as:)`. Awaiting calls resolve when the destination leaves by any path (pop, back swipe, root swap, coordinator dismissal). There are no `onDismiss:` overloads; await the call to learn that it left.
 
 ```swift
 coordinator.route(to: .detail(item: planet))
@@ -35,14 +35,19 @@ Each removal resolves its result once. Prefer `dismissPresentedModal()` for clos
 
 Inside a view, prefer SwiftUI's `@Environment(\.dismiss)` for a plain "back" button — it works for both pops and modal dismissal because Scaffolding wraps `NavigationStack`.
 
-## `replaceLast` is deprecated
+## Replacing the top screen
 
-All `replaceLast` overloads remain only for compatibility and will be removed.
-Do not generate new calls. For an explicit pushed-screen replacement when no
-modal is queued, pop the existing push then route to the next destination.
+`replaceLast` has been removed. For an explicit pushed-screen replacement when
+no modal is queued, pop the existing push then route to the next destination.
 Guard `depth > 0` if the flow might already be at its root. Use `setRoot(_:)`
-when the intent is a new flow root. Pop and route resolve callbacks normally;
-they are separate mutations, not an atomic replacement.
+when the intent is a new flow root. Pop and route resolve awaiting callers
+normally; they are separate mutations, not an atomic replacement.
+
+```swift
+guard !flow.isPresentingModal else { return }
+if flow.depth > 0 { flow.pop() }
+flow.route(to: .step(number: 2))
+```
 
 ## `setRoot` on a flow
 
@@ -85,4 +90,4 @@ Plain synchronous push/pop methods return `self` (`@discardableResult`), so sequ
 coordinator.popToRoot().route(to: .settings)
 ```
 
-Typed overloads that resolve child coordinators (`route(to:expecting:)`) are covered in `deep-linking.md`.
+Typed routes, where `route(to:)` returns the child coordinator, are covered in `deep-linking.md`.

@@ -7,8 +7,8 @@ Use when the **entire view hierarchy** is replaced at once: authentication ↔ m
 final class AppCoordinator: @MainActor RootCoordinatable {
     var root = Root<AppCoordinator>(root: .unauthenticated)
 
-    func unauthenticated() -> any Coordinatable { LoginCoordinator() }
-    func authenticated()   -> any Coordinatable { MainTabCoordinator() }
+    @Route func unauthenticated() -> any Coordinatable { LoginCoordinator() }
+    @Route func authenticated()   -> MainTabCoordinator { MainTabCoordinator() }
 
     func signIn()  { setRoot(.authenticated) }
     func signOut() { setRoot(.unauthenticated) }
@@ -35,13 +35,13 @@ struct MyApp: App {
 ```swift
 appCoordinator.setRoot(.authenticated)                       // swap the whole tree
 appCoordinator.setRoot(.authenticated, animation: .easeOut)  // one-off animation override
-appCoordinator.setRootTransitionAnimation(.snappy)           // change the default
+appCoordinator.setTransitionAnimation(.snappy)               // change the default
 appCoordinator.isRoot(.authenticated)                        // Bool — compare by Meta
 ```
 
-`setRoot` tears down the previous subtree; the old root destination's `onDismiss` (and any destinations inside it) resolve exactly once. Swapping roots is intentionally destructive — a fresh child coordinator is created each time the route function runs.
+`setRoot` tears down the previous subtree; the old root destination and any destinations inside it resolve exactly once, resuming their awaiting callers. Swapping roots is intentionally destructive — a fresh child coordinator is created each time the route function runs.
 
-The `setRoot(_:expecting:)` overload for deep linking are covered in `scaffolding-routing` → `deep-linking.md`.
+Typed roots, where `setRoot` returns the new child for deep linking, are covered in `scaffolding-routing` → `deep-linking.md`.
 
 ## Modals above the root
 

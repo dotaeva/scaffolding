@@ -33,18 +33,6 @@ func signOut() {
 @Environment(HomeCoordinator.self) private var coordinator: HomeCoordinator?
 ```
 
-## Opting out — `@Scaffoldable(injectsCoordinator: false)`
-
-```swift
-@MainActor @Observable @Scaffoldable(injectsCoordinator: false)
-final class InternalFlowCoordinator: @MainActor FlowCoordinatable { ... }
-```
-
-Semantics:
-
-- Only **this coordinator** is hidden from descendant views' typed environment. Its ancestors are still walked and injected normally.
-- Use it when a flow hosts reusable screens that must not bind to the concrete coordinator type. Those screens navigate through callbacks handed in at construction, or use SwiftUI's `@Environment(\.dismiss)` for plain back/close.
-
 ## Rules
 
 - Coordinators are not views: they never read `@Environment`. Data a coordinator needs arrives through its initializer.

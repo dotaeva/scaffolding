@@ -64,7 +64,7 @@ Prefer typed assertions over matching debug strings:
                                 as: .column(.detail)))
 ```
 
-Use `expecting:` when the test performs navigation. Use `descendant(ofType:)`
+Use the child a typed route call returns when the test performs navigation. Use `descendant(ofType:)`
 or `descendants(ofType:)` to find children that the code under test created.
 Those helpers never materialize children. Do not add stored child references
 to production coordinators just to make tests easier.
@@ -87,8 +87,7 @@ picker.finish(2_000)
 The enclosing test must be `async throws`. `waitUntil` returns `Bool`, uses a
 monotonic deadline (five seconds by default), and records an issue at the caller
 on timeout. Cancellation returns false without a timeout issue. Guard the result
-before awaiting a task that cannot complete after a failed condition. The old
-`iterations:` overload is deprecated.
+before awaiting a task that cannot complete after a failed condition.
 
 For cancellation, cancel the waiting task and assert that the route remains.
 For dismissal without a result, call `dismissPresentedModal()` and assert nil.

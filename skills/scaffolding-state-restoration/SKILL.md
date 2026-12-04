@@ -14,8 +14,8 @@ waiting task itself cannot survive process restart.
 @MainActor @Observable @Scaffoldable(codable: true)
 final class HomeCoordinator: @MainActor FlowCoordinatable {
     var stack = FlowStack<HomeCoordinator>(root: .home)
-    func home() -> some View { HomeView() }
-    func detail(id: Int) -> some View { DetailView(id: id) }
+    @Route func home() -> some View { HomeView() }
+    @Route func detail(id: Int) -> some View { DetailView(id: id) }
 }
 ```
 
@@ -49,10 +49,12 @@ print(report.restoredRoutes, report.skippedRoutes)
   saved state is recreated through its route factory, even when its route is
   unchanged. `.replay` retains that child's current navigation.
 - The report API defaults to `.replace`.
-- The older `restoreNavigationState(from:)` overload keeps `.replay`, applying
-  captured pushes/modals on top of the current state. Do not assume it replaces.
+- `restoreNavigationState(from:mode:)` takes the mode explicitly. There is no
+  mode-less overload; `.replay` applies captured pushes/modals on top of the
+  current state.
 - Unknown, unavailable, or undecodable routes are skipped with their child state.
-  Reports distinguish these failures. Invalid tab sets are not installed partially.
+  Reports distinguish unavailable routes (`.unavailableRoute`) from routes that
+  no longer decode (`.decodingFailed`). Invalid tab sets are not installed partially.
 - Structurally invalid data and unknown future library schemas throw.
 
 Restore once when establishing a scene, not on every view appearance. Keep

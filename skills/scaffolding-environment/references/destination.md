@@ -71,8 +71,8 @@ struct AdaptiveTopBar: View {
 
 Configure presentation with SwiftUI modifiers on the presented view or child
 coordinator's `customize(_:)`. Keep settings your UI needs in view inputs or
-state. `modalConfiguration` and `SheetConfiguration` are deprecated legacy
-metadata; native modifiers do not populate them.
+state. `modalConfiguration` and `SheetConfiguration` have been removed;
+a destination carries no sheet metadata.
 
 ## Caveats
 

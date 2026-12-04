@@ -2,18 +2,20 @@
 
 These APIs run on `@MainActor`. Standalone `awaiting:` calls suspend until the
 destination leaves the hierarchy (pop, swipe, `dismissModal`,
-`dismissCoordinator`, root swap). Combined `expecting:` + `awaiting:` calls
-return the child immediately and an async closure that waits for that removal.
+`dismissCoordinator`, root swap). `awaiting:` bound to a tuple on a typed route
+returns the child immediately and an async closure that waits for that removal.
 
-## `routeAndWait(to:)` — flows only
+## Wait-only push — flows only
 
 Push and suspend until the screen is popped or otherwise removed:
 
 ```swift
-await routeAndWait(to: .picker)
+_ = await route(to: .picker, awaiting: Void.self)
 // Waiting ended; prefer awaiting: Value.self when completion needs a value.
 applySelection()
 ```
+
+`routeAndWait` has been removed; `awaiting: Void.self` replaces it.
 
 ## Wait-only presentation — all four coordinator types
 
@@ -24,13 +26,13 @@ _ = await present(.onboarding, as: .fullScreenCover, awaiting: Void.self)
 // Dismissal alone does not prove onboarding completed.
 ```
 
-`presentAndWait` is deprecated; use `awaiting: Void.self` instead.
+`presentAndWait` has been removed; `awaiting: Void.self` replaces it.
 
 ## `route(to:awaiting:)` / `present(_:as:awaiting:)` — a typed result
 
 Suspends until removal and returns the value the child coordinator handed back
-via `dismissCoordinator(returning:)`, or a view supplied through
-`@Environment(\.destination).dismiss(returning:)`. Closing without a result
+via `dismissCoordinator(returning:)`, or the value a view route supplied
+through `destination.dismiss(returning:)`. Closing without a result
 yields `nil`:
 
 ```swift
@@ -48,32 +50,32 @@ func submit() {
 }
 ```
 
-A result of the wrong type also resumes with `nil` — keep the `awaiting:` type and the `returning:` type in sync.
+A result of the wrong type also resumes with `nil` — keep the `awaiting:` type and the type passed to `dismissCoordinator(returning:)` in sync.
 
-## `expecting:` + `awaiting:` — child now, result later
+## `awaiting:` as a tuple — child now, result later
 
-Use the combined overload when you need to configure the child before waiting:
+On a typed route, bind the call to a tuple when you need to
+configure the child before waiting. The call itself takes no `await`:
 
 ```swift
-let (picker, result) = route(
-    to: .picker, expecting: PickerCoordinator.self, awaiting: Item.self
-)
+let (picker, result) = route(to: .picker, awaiting: Item.self)
 picker?.route(to: .favorites)
 let item = await result()
 
-let login = present(
-    .login, as: .sheet, expecting: LoginCoordinator.self, awaiting: AuthToken.self
-)
-login.coordinator?.route(to: .signUp)
-let token = await login.result()
+let (login, token) = present(.login, as: .sheet, awaiting: AuthToken.self)
+login?.route(to: .signUp)
+let value = await token()
 ```
+
+In an async context an unbound `let x = present(.login, awaiting:)` resolves to
+the suspending form and asks for `await`; destructure to get the tuple.
 
 The call is synchronous and returns
 `(coordinator: T?, result: @MainActor () async -> Result?)`. Only `result()`
 suspends. `present` supports flow, root, tab, and split coordinators.
 
-- A view-only route or a child type mismatch makes `coordinator` nil without
-  dropping its result channel.
+- The tuple form exists only for typed routes; a view route or an
+  `any Coordinatable` route has only the suspending form.
 - If `.distinct` skips navigation, the tuple has a nil child and a closure
   that returns `nil` immediately; it does not wait on the existing route.
 - A result delivered before waiting remains available. Repeated calls to
@@ -86,7 +88,7 @@ suspends. `present` supports flow, root, tab, and split coordinators.
 ## Notes
 
 - `policy:` works as elsewhere; when `.distinct` skips the navigation, the call returns immediately (`nil` for `awaiting:`).
-- These APIs take no `onDismiss:` — the resumption *is* the dismissal signal.
+- Navigation takes no `onDismiss:` closure — the resumption *is* the dismissal signal.
 - Standalone `awaiting:` calls and the combined tuple's result closure both
   support cancellation without dismissing the destination.
 - Call them from `@MainActor` async contexts (a `Task` in a coordinator method, `.task` in a view). Typical shape:
